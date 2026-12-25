@@ -62,24 +62,36 @@ vec3 print(vec3 under, vec2 p, float depth, float along, float rough, float scal
 float row(float k, float x, float t) {
   return -.30 - k * .17 + .035 * sin(t * (.62 - k * .06) + k * 2.) + (.17 + k * .07) * rolling(x - t * (.034 + k * .026), k * 2.3 + .4, .62 + k * .30);
 }
-// A small boat with a lantern on a pole. p is in boat lengths.
+// A long, narrow rowing boat, cut like the waves: paper, two blues and the dark line. p is in boat lengths.
+float stroke(float d, float wide_, float w) { return 1. - smoothstep(wide_, wide_ + w * 1.4, abs(d)); }
 vec3 boat(vec3 under, vec2 p, float lit, float w) {
-  float x2 = p.x * p.x, top = .10 + .42 * x2, bottom = -.13 + .98 * x2, d = min(top - p.y, p.y - bottom) * .8;
-  vec3 wood = mix(vec3(.80, .64, .42), vec3(.52, .35, .24), smoothstep(-w, w, top - .075 - p.y));
-  vec3 c = mix(under, wood, smoothstep(-w, w, d));
-  c = mix(c, INK, 1. - smoothstep(.012, .012 + w * 1.5, abs(d)));
-  float pole = max(abs(p.x - .52) - .012, max(.20 - p.y, p.y - .74));
-  c = mix(c, INK, 1. - smoothstep(0., w * 1.5, pole));
-  // Someone sits in it, bent over against the rain.
-  vec2 b = p - vec2(-.12, .20); float cloak = max(oval(b, vec2(.17, .21)), -b.y - .10), hat = max(abs(b.x - .05) * .55 + b.y - .29, .17 - b.y);
-  c = mix(c, PRUSSIAN, smoothstep(w, -w, cloak)); c = mix(c, INK, 1. - smoothstep(.010, .010 + w * 1.5, abs(cloak)));
-  c = mix(c, vec3(.86, .74, .50), smoothstep(w, -w, hat)); c = mix(c, INK, 1. - smoothstep(.010, .010 + w * 1.5, abs(hat)));
-  float lantern = oval(p - vec2(.52, .62), vec2(.085, .115));
-  c = mix(c, mix(vec3(.62, .60, .52), vec3(1., .56, .16), lit), smoothstep(w, -w, lantern));
-  c = mix(c, INK, 1. - smoothstep(.012, .012 + w * 1.5, abs(lantern)));
-  return c;
+  float n = noise(p * vec2(30., 60.)) - .5, x = p.x, line = .0065 + .005 * n;
+  // The sheer: almost flat amidships, a long prow on the right, a short stern on the left.
+  float sheer = .035 + .20 * pow(max(x, 0.), 2.2) * 2.2 + .14 * pow(max(-x, 0.), 2.) * 1.6;
+  float keel = -.075 + .62 * pow(max(x + .05, 0.), 2.6) * 1.9 + 1.3 * pow(max(-x - .12, 0.), 2.);
+  float hull = min(min(sheer - p.y, p.y - keel) * .92, .53 - abs(x + .01));
+  vec3 c = under;
+  // The crew, bent low, in a row.
+  for (int i = 0; i < 4; i++) {
+    float k = float(i); vec2 b = p - vec2(-.24 + k * .125, .050 + .006 * hash(vec2(k, 2.)));
+    b.x += b.y * .45;
+    float coat = oval(b, vec2(.055, .078)), head = oval(b - vec2(.022, .092), vec2(.029, .031));
+    c = mix(c, mod(k, 2.) < .5 ? PRUSSIAN : BLUE, smoothstep(w, -w, coat)); c = mix(c, INK, stroke(coat, line * .7, w));
+    c = mix(c, PAPER * 1.08, smoothstep(w, -w, head)); c = mix(c, INK, stroke(head, line * .6, w));
+  }
+  // The lantern hangs from a thin pole at the stern.
+  float pole = max(abs(x + .40 - .05 * p.y) - .003, max(.05 - p.y, p.y - .27)), lamp_ = oval(p - vec2(-.375, .215), vec2(.024, .034));
+  c = mix(c, INK, 1. - smoothstep(0., w * 1.4, pole));
+  c = mix(c, vec3(.95, .66, .34), lit * .75 * exp(-dot(p - vec2(-.375, .215), p - vec2(-.375, .215)) * 90.));
+  c = mix(c, mix(PALE, vec3(1., .74, .42), lit), smoothstep(w, -w, lamp_)); c = mix(c, INK, stroke(lamp_, line * .6, w));
+  // Hull: pale wood, a shaded bottom, planks.
+  vec3 wood = mix(PAPER * vec3(1.06, 1.0, .90), PALE * .95, smoothstep(-w, w, mix(sheer, keel, .55) - p.y + n * .012));
+  wood = mix(wood, INK, stroke(p.y - mix(sheer, keel, .24), line * .35, w) * .8);
+  wood = mix(wood, INK, stroke(p.y - mix(sheer, keel, .55), line * .3, w) * .6);
+  c = mix(c, wood, smoothstep(-w, w, hull));
+  return mix(c, INK, stroke(hull, line, w));
 }
-vec2 aboard(vec2 uv, float x, float h, float slope, float len) { vec2 p = uv - vec2(x, h + .02 * len); float a = atan(slope) * .8, c = cos(a), s = sin(a); return vec2(c * p.x + s * p.y, c * p.y - s * p.x) / len; }
+vec2 aboard(vec2 uv, float x, float h, float slope, float len) { vec2 p = uv - vec2(x, h + .075 * len); float a = atan(slope) * .8, c = cos(a), s = sin(a); return vec2(c * p.x + s * p.y, c * p.y - s * p.x) / len; }
 
 void main() {
   vec2 frag = gl_FragCoord.xy, uv = (frag * 2. - size) / size.y;
@@ -87,7 +99,7 @@ void main() {
   float wide = size.x / size.y;
   vec2 aim = uv - lampAt;
   // The light spreads in steps, like a colour wiped from the block.
-  float glow = exp(-dot(aim, aim) * .62) * lamp;
+  float glow = exp(-dot(aim, aim) * 1.05) * lamp;
   float steps = glow * 6. + (noise(frag * .7) - .5) * .5; glow = mix(glow, floor(steps + .5) / 6., .55);
 
   // On a narrow page the scene is smaller and sits above the panel.
@@ -98,9 +110,12 @@ void main() {
   vec3 sky = mix(vec3(.47, .56, .57), vec3(.105, .175, .265), smoothstep(-.25, .95, uv.y + grain * .10));
   float bank = cloud(vec2(uv.x * .9 - time * .012, uv.y * 3.4));
   sky = mix(sky, sky * .72, edge(bank - .56 - .1 * sin(uv.x * 2.)) * .6 * storm);
-  sky = mix(sky, vec3(.86, .70, .47), clamp(glow, 0., 1.) * .72);
+  sky = mix(sky, vec3(.68, .585, .45), clamp(glow, 0., 1.) * .70);
   vec3 morning = mix(vec3(.955, .690, .455), vec3(.640, .800, .815), smoothstep(-.32, .55, uv.y + grain * .07));
-  sky = mix(sky, morning, dawn);
+  morning = mix(morning, vec3(.330, .520, .625), smoothstep(.78, 1.22, uv.y + grain * .12));
+  morning = mix(morning, PRUSSIAN, smoothstep(1.10, 1.55, uv.y + grain * .12));
+  morning = mix(morning, vec3(.027, .071, .133), smoothstep(1.42, 1.86, uv.y + grain * .10));
+  sky = mix(sky, morning, min(dawn, 1.));
   if (dawn > .5) sky = mix(sky, vec3(.985, .865, .640), edge(min(.19, wide * .34) - length(uv - vec2(wide * .36, -.30))));
   vec3 colour = sky + grain * .035;
 
@@ -118,17 +133,18 @@ void main() {
     for (int i = 0; i < 5; i++) {
       float k = float(i), len = .55 + k * .28, base = -.44 - k * .125;
       float h = base + (.030 + k * .012) * rolling(uv.x + t * .02 * (k + 1.), k * 1.7, len) + .008 * sin(uv.x * 3. + k + t * .4);
-      if (i == 1) { float bl = min(.13, wide * .28), bx = wide * .36 + .10 + .03 * sin(t * .1); colour = boat(colour, aboard(uv, bx, -.475 + .006 * sin(t * .7), .05 * sin(t * .7 + 1.), bl), 0., px / bl); }
+      if (i == 1) { float bl = min(.24, wide * .5), bx = wide * .36 + .10 + .03 * sin(t * .1); colour = boat(colour, aboard(uv, bx, -.462 + .006 * sin(t * .7), .05 * sin(t * .7 + 1.), bl), 0., px / bl); }
       colour = print(colour, uv + k * 3., h - uv.y, uv.x + t * .02 * (k + 1.), .03, .55 + k * .12, mix(vec3(.36, .52, .56), PRUSSIAN, k / 4.), mix(vec3(.60, .70, .68), BLUE, k / 4.));
     }
   } else {
+    vec2 ferry = vec2(9.);
     // Far waves, paler with distance.
     for (int i = 0; i < 3; i++) {
       float k = float(i), sx = uv.x + .10 * uv.y, h = row(k, sx, t), x = uv.x - t * (.034 + k * .026);
       float peak = smoothstep(.32, .8, rolling(sx - t * (.034 + k * .026), k * 2.3 + .4, .62 + k * .30));
       if (i == 1) {
         float bx = min(.26, wide * .62), y0 = row(1., bx - .03, t), a = row(1., bx - .12, t), b = row(1., bx + .06, t);
-        colour = boat(colour, aboard(uv, bx, mix(y0, (a + b) * .5, .5), (b - a) / .18, .135), lamp, px * 8.);
+        colour = boat(colour, aboard(uv, bx, mix(y0, (a + b) * .5, .5), (b - a) / .18, .27), lamp, px / .27); ferry = vec2(bx, y0 + .05);
       }
       vec3 deep = mix(vec3(.26, .38, .45), PRUSSIAN, k / 2.), light = mix(vec3(.40, .53, .58), BLUE, k / 2.);
       colour = print(colour, vec2(x, uv.y) + k * 5., h - uv.y, x, .08 + .80 * peak, .42 + k * .16, deep, light);
@@ -156,12 +172,16 @@ void main() {
     for (int i = 0; i < 2; i++) {
       float k = float(i), sx = uv.x + uv.y * (.20 + .05 * k), n = 34. + 17. * k, id = floor(sx * n), at_ = fract(sx * n) - .5;
       float run = fract(uv.y * .55 + t * (1.1 + .3 * k) + hash(vec2(id, k)) * 7.);
-      colour = mix(colour, mix(vec3(.66, .75, .76), PAPER, glow), (1. - smoothstep(.0, px * n * 1.7, abs(at_))) * step(.45, hash(vec2(id, k + 3.))) * smoothstep(.0, .05, run) * smoothstep(.62, .5, run) * .24 * storm);
+      colour = mix(colour, mix(vec3(.66, .75, .76), PAPER, glow), (1. - smoothstep(.0, px * n * 1.7, abs(at_))) * step(.45, hash(vec2(id, k + 3.))) * smoothstep(.0, .05, run) * smoothstep(.62, .5, run) * .15 * storm);
     }
     // Night over everything the lamp does not reach.
     vec3 night = colour * vec3(.42, .56, .72) + vec3(.004, .012, .022);
-    vec3 warm = colour * vec3(1.06, .99, .88);
-    colour = mix(night, warm, clamp(glow * 1.12, 0., 1.));
+    vec3 warm = colour * vec3(.86, .82, .76);
+    // The boat carries a light of its own.
+    vec2 near = uv - ferry; float own = lamp * .75 * exp(-dot(near, near) * 34.);
+    colour = mix(night, warm, clamp(max(glow * .98, own), 0., 1.));
+    // Muted, so that the panel stays the brightest thing in the picture.
+    colour = mix(vec3(dot(colour, vec3(.25, .6, .15))), colour, .80);
   }
   // Paper fibres and thin ink.
   colour *= .955 + .09 * noise(frag * vec2(.9, .35)) * noise(frag * .06 + 3.) + .035 * (noise(frag * 1.3) - .5);

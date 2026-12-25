@@ -54,7 +54,8 @@ kbd { display: grid; place-items: center; width: 58px; height: 54px; border: 1px
 .words::before, .low::before { content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; background: linear-gradient(90deg, #071222c4, #0712229c 65%, #07122200); -webkit-mask: linear-gradient(#0000, #000 45%); mask: linear-gradient(#0000, #000 45%); }
 .hero::before { content: ""; position: absolute; z-index: -1; inset: 0 0 auto; height: 130px; background: linear-gradient(#071222b0, #07122200); pointer-events: none; }
 .low::before { top: auto; bottom: 0; height: 150px; background: radial-gradient(closest-side, #071222e0, #071222d0 70%, #07122200); -webkit-mask: none; mask: none; }
-.get { overflow: clip; }
+.get { clip-path: inset(-440px 0 0); }
+#calm { inset: -440px 0 auto; height: calc(100% + 440px); -webkit-mask: linear-gradient(#0000, #000 110px); mask: linear-gradient(#0000, #000 110px); }
 aside { position: relative; }
 aside::before { content: ""; position: absolute; z-index: -1; inset: -40px -100vw -300px; background: linear-gradient(#0b1c3000, #0b1c30b0 60px, #0b1c30d0); pointer-events: none; }
 .pause { padding: 0 12px; border-radius: 8px; position: absolute; right: var(--gutter); bottom: 14px; min-height: 44px; border: 0; background: #071222a0; cursor: pointer; font-size: 17px; text-decoration: underline; text-underline-offset: .2em; text-shadow: 0 1px 8px #071222; }
@@ -179,3 +180,5 @@ footer { font-size: 17px; background: var(--deep); color: #d5e3de; }
   .low { width: 100%; } .slot { max-width: 440px; margin-inline: auto; }
   #rows { height: 340px; } .situations { padding-bottom: 380px; }
 }
+/* Not to be clicked yet, and quieter than the panel. */
+.hero .download:disabled { background: #071222a0; color: #eef5f1; box-shadow: inset 0 0 0 2px #eef5f1; }

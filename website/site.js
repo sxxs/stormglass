@@ -12,7 +12,11 @@ const storm = sea(document.getElementById('sea'), { storm: 1, dawn: 0, moving: !
   const free = slot.getBoundingClientRect().top - document.getElementById('sea').getBoundingClientRect().top - 150;
   return [0, 1 - free * 2 / h, .66 * h / w];
 } });
-const others = [sea(document.getElementById('rows'), { storm: 1, dawn: 2, moving: !still }), sea(document.getElementById('calm'), { storm: .1, dawn: 1, moving: !still })];
+const others = [sea(document.getElementById('rows'), { storm: 1, dawn: 2, moving: !still }), sea(document.getElementById('calm'), { storm: .1, dawn: 1, moving: !still, view(w, h) {
+  // The canvas reaches up into the section before; the picture is measured in its own section.
+  const zoom = h / document.getElementById('get').clientHeight;
+  return [0, 1 / zoom - 1, zoom];
+} })];
 const pause = document.getElementById('pause');
 if (storm && !still) {
   let moving = true;
