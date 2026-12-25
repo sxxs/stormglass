@@ -15,4 +15,5 @@ compgen -G "$out/Stormglass-*.zip" >/dev/null || { echo "error: no app to downlo
 # The pages last, so that nobody gets a page whose files are missing.
 rsync -rlt --itemize-changes ${dry[@]+"${dry[@]}"} --exclude='*.html' "$out/" "$host:$dest/"
 rsync -rlt --itemize-changes ${dry[@]+"${dry[@]}"} "$out/" "$host:$dest/"
-[[ ${#dry[@]} -gt 0 ]] || ssh "$host" "chown -R www-data:www-data $dest && chmod -R u=rwX,go=rX $dest"
+# Read-only for the web server, so that a hole in another site cannot swap the download.
+[[ ${#dry[@]} -gt 0 ]] || ssh "$host" "chown -R root:root $dest && chmod -R u=rwX,go=rX $dest"
