@@ -11,7 +11,7 @@ Usage: stormglass-cli [--once | --watch] [--json] [--top N] [--settle] [--public
   --json         Print one JSON object per reading.
   --top N        Processes per metric, 1 to 3 (default 1).
   --settle       With --once: wait 500 ms for steadier values.
-  --public-only  Do without private system interfaces, to test the fallbacks.
+  --public-only  Do without NetworkStatistics and coalitions, to test the nettop and ps fallbacks.
 """
 
 func fail(_ message: String) -> Never {

@@ -6,7 +6,7 @@ public enum Metric: String, CaseIterable, Codable, Sendable, Identifiable {
     public var id: String { rawValue }
 }
 
-/// The larger direction of a throughput metric.
+/// The direction of a throughput metric.
 public enum Flow: String, Codable, Sendable {
     case read, write, down, up
 }
@@ -32,7 +32,7 @@ public struct ProcessUse: Codable, Sendable, Equatable, Identifiable {
     /// Number of same-named processes that were summed.
     public var count: Int
     /// CPU: cores (1.0 = one core). GPU: fraction 0...1. Memory: bytes. Disk and network: bytes per second.
-    /// Power: watts, estimated by macOS for processor and graphics only.
+    /// Power: watts, estimated by macOS for processor, graphics and Neural Engine only.
     public var value: Double
     /// The real process name where `name` is a translation, e.g. "mds_stores" for "Spotlight index".
     public var process: String?
@@ -56,7 +56,7 @@ public struct Reading: Codable, Sendable, Equatable, Identifiable {
     /// Perceptual load 0...1 for the level meter, not a share of anything: the low end of CPU and GPU is
     /// stretched, disk and network are on a log scale, memory follows the system's memory pressure.
     public var level: Double
-    /// The larger of the two directions that make up `total`.
+    /// The direction of nearly all of `total`, nil when both matter.
     public var flow: Flow?
     /// Busiest first, at most three. Already steadied against flicker, so the order is kept as it is.
     public var top: [ProcessUse]

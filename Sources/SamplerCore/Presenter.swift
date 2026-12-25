@@ -9,6 +9,7 @@ final class Presenter {
         var counts: [Group: Int] = [:]
         var tunnelled = 0.0
         var viaVPN = false
+        var isOneWay = false
     }
 
     private var tracks: [Metric: Track] = [:]
@@ -52,7 +53,9 @@ final class Presenter {
             let before = t.items.values.values.reduce(0, +)
             let gone = t.items.values.reduce(0) { $0 + (isAlive($1.key) || values[$1.key] != nil ? 0 : $1.value) }
             // Most of the power belongs to no process, so there one that quits says little about the total.
-            if gone > 0, metric != .power { t.directions.scale(by: 1 - gone / before) }
+            // Load that nobody was named for stays, so the share refers to the whole, for CPU in cores.
+            let whole = max(before, t.directions.values.values.reduce(0, +) * (metric == .cpu ? cores : 1))
+            if gone > 0, metric != .power { t.directions.scale(by: 1 - gone / whole) }
             t.items.add(values, alive: isAlive, floor: Self.floor(metric) / 4)
             if let sums {
                 // The power figure is an average over a second already.
@@ -91,6 +94,8 @@ final class Presenter {
         if load.total != nil {
             let a = t.directions.values[0] ?? 0, b = t.directions.values[1] ?? 0
             r.total = a + b
+            // The label stands beside the sum, so it is there only if nearly all goes one way. Two thresholds against flicker.
+            t.isOneWay = max(a, b) > (t.isOneWay ? 0.8 : 0.9) * (a + b)
             r.confidence = confidence
             switch metric {
             case .cpu:
@@ -104,10 +109,10 @@ final class Presenter {
                 if let memory { r.level = Scale.memory(freePercent: memory.1, pressure: memory.2, usedShare: memory.0) }
             case .disk:
                 r.level = Scale.disk(a + b)
-                if a + b > 0 { r.flow = a >= b ? .read : .write }
+                if t.isOneWay { r.flow = a >= b ? .read : .write }
             case .network:
                 r.level = Scale.network(a + b)
-                if a + b > 0 { r.flow = a >= b ? .down : .up }
+                if t.isOneWay { r.flow = a >= b ? .down : .up }
             case .power:
                 // The meter of the whole Mac lags a second or two behind the apps.
                 r.total = max(a, t.items.values.values.reduce(0, +))

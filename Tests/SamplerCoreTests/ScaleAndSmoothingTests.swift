@@ -112,6 +112,11 @@ import Testing
         #expect(r == [0: NetCount(received: 109, sent: 51), 42: NetCount(received: 5, sent: 6), 7: NetCount(received: 1, sent: 2)])
     }
 
+    @Test func virtualMachineNetworksStayInside() {
+        for name in ["lo0", "vmnet8", "vmenet0", "bridge100", "bridge101"] { #expect(NetSource.isInternal(interface: name)) }
+        for name in ["en0", "bridge0", "bridge", "utun3", "awdl0"] { #expect(!NetSource.isInternal(interface: name)) }
+    }
+
     @Test func loopbackAddresses() {
         func v4(_ ip: [UInt8]) -> Data { Data([16, 2, 0, 80] + ip + [UInt8](repeating: 0, count: 8)) }
         func v6(_ ip: [UInt8]) -> Data { Data([28, 30, 0, 80, 0, 0, 0, 0] + ip + [0, 0, 0, 0]) }

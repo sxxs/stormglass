@@ -15,8 +15,12 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         recorder = ShortcutRecorder(preferences: preferences, app: app)
     }
 
+    /// The recorder outlives the window, and its note may be from before the shortcut was registered.
+    func refreshNote() { recorder.refreshNote() }
+
     func show() {
         loginItem.refresh()
+        refreshNote()
         let window = window ?? make()
         self.window = window
         NSApp.activate()
@@ -106,7 +110,7 @@ struct SettingsView: View {
 
     private var help: String {
         let key = preferences.shortcut.label
-        let base = "Hold \(key) to look, or tap it to keep the panel open and tap again to close it."
+        let base = "Hold \(key) to look, or tap it to keep the panel open and tap again to close it. If nothing happens or another app reacts too, record a different one."
         guard let expanded = preferences.shortcut.withShift?.label else {
             return base + openHelp
         }

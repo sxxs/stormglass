@@ -4,6 +4,8 @@ enum Attribution {
         var group: Group
         /// nil when the kernel refuses to tell, which is the case for other users' processes.
         var value: Double?
+        /// Launch time, 0 when unknown.
+        var start: UInt64 = 0
     }
 
     struct Coalition {
@@ -53,7 +55,8 @@ enum Attribution {
         if let app = c.app { return (app, 0) }
         // No app: a daemon. The most frequent hidden name is as good as it gets, ties go by name.
         if let g = hidden.max(by: { ($0.value, $1.key.id) < ($1.value, $0.key.id) }) { return (g.key, g.value) }
-        return c.members.first.map { ($0.group, 0) }
+        // All readable: the one that started first is normally the program launchd started, and the others its children.
+        return c.members.min { ($0.start, $0.group.id) < ($1.start, $1.group.id) }.map { ($0.group, 0) }
     }
 
     /// Host total minus everything charged, if it is too large to be measurement noise.
@@ -67,6 +70,14 @@ enum Attribution {
         /// The part of it that went through a tunnel interface.
         var tunnelled: Double
         var isTunnel: Bool
+    }
+
+    /// The tunnelled part of a flow whose source cannot tell. total is what passed the physical interfaces: a flow
+    /// inside a tunnel is in there only as the tunnel's own traffic, a direct one adds to it.
+    static func tunnelledPart(of index: Int, in flows: [Flow], total: Double) -> Double {
+        let carried = flows.reduce(0) { $0 + ($1.isTunnel ? $1.rate : 0) }
+        let others = flows.indices.reduce(0) { $0 + ($1 == index || flows[$1].isTunnel ? 0 : flows[$1].rate - flows[$1].tunnelled) }
+        return min(max(0, carried + others + flows[index].rate - total), flows[index].rate, carried)
     }
 
     /// A VPN extension carries the same bytes again. It keeps only what no other process explains.

@@ -86,7 +86,8 @@ final class ShortcutRecorder {
         refreshNote()
     }
 
-    private func refreshNote() {
+    func refreshNote() {
+        guard !isRecording else { return }
         if app?.shortcutWorks == false {
             note = .problem("\(preferences.shortcut.label) could not be registered. Record another one.")
         } else if app?.shortcutIsFree == false {

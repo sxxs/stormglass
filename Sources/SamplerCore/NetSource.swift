@@ -74,7 +74,7 @@ final class NetSource: @unchecked Sendable {
         var pid: Int32 = -1
         var received: UInt64 = 0, sent: UInt64 = 0
         var waiting: CFDictionary?
-        var hasBaseline = false, isLoopback = false, isTunnel = false
+        var hasBaseline = false, isInternal = false, isTunnel = false
         var interface: UInt64 = 0, started: UInt64 = 0
     }
 
@@ -157,12 +157,12 @@ final class NetSource: @unchecked Sendable {
             if if_indextoname(UInt32(truncatingIfNeeded: index), &name) != nil {
                 let text = String(decoding: name.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self)
                 s.isTunnel = ["utun", "ipsec", "ppp"].contains(where: text.hasPrefix)
-                if text.hasPrefix("lo") { s.isLoopback = true }
+                if isInternal(interface: text) { s.isInternal = true }
             }
         }
-        if !s.isLoopback, let raw = CFDictionaryGetValue(info, Unmanaged.passUnretained(api.remote).toOpaque()) {
+        if !s.isInternal, let raw = CFDictionaryGetValue(info, Unmanaged.passUnretained(api.remote).toOpaque()) {
             let object = Unmanaged<CFTypeRef>.fromOpaque(raw).takeUnretainedValue()
-            if CFGetTypeID(object) == CFDataGetTypeID() { s.isLoopback = isLoopback(object as! CFData as Data) }
+            if CFGetTypeID(object) == CFDataGetTypeID() { s.isInternal = isLoopback(object as! CFData as Data) }
         }
         if s.pid >= 0, let waiting = s.waiting {
             s.waiting = nil
@@ -180,7 +180,7 @@ final class NetSource: @unchecked Sendable {
             // Bytes a socket moved before we looked are history, not load.
             guard s.started >= ledger.opened else { return }
         }
-        guard !s.isLoopback, received >= s.received, sent >= s.sent else { return }
+        guard !s.isInternal, received >= s.received, sent >= s.sent else { return }
         let more = (received - s.received, sent - s.sent)
         guard more.0 + more.1 > 0 else { return }
         ledger.state.withLock {
@@ -188,6 +188,13 @@ final class NetSource: @unchecked Sendable {
             $0.counts[s.pid]!.sent += more.1
             if s.isTunnel { $0.counts[s.pid]!.tunnelled! += more.0 + more.1 }
         }
+    }
+
+    /// Traffic that never leaves the Mac: loopback and the networks of virtual machines, whose bridges are numbered
+    /// from 100. bridge0 is the Thunderbolt Bridge and leads outside.
+    static func isInternal(interface name: String) -> Bool {
+        if ["lo", "vmnet", "vmenet"].contains(where: name.hasPrefix) { return true }
+        return name.hasPrefix("bridge") && Int(name.dropFirst(6)).map { $0 >= 100 } == true
     }
 
     /// address: a sockaddr. Loopback traffic never touches the network.

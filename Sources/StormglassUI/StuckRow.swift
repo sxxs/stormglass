@@ -37,25 +37,37 @@ struct StuckRow: View {
                 shape.fill(palette.module).overlay(shape.strokeBorder(palette.moduleEdge))
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Self.title(first))
-            .accessibilityValue(apps.map(\.name).joined(separator: ", "))
+            .accessibilityLabel(apps.count == 1 ? "Stuck app" : "Stuck apps")
+            .accessibilityValue(apps.spoken)
         }
     }
 
-    static func title(_ app: StuckApp) -> String { app.isConfirmed ? "Not responding" : "Slow to respond" }
+    nonisolated static func title(_ app: StuckApp) -> String { app.isConfirmed ? "Not responding" : "Slow to respond" }
 
-    static func duration(_ seconds: Double) -> String? {
+    nonisolated static func duration(_ seconds: Double) -> String? {
         guard seconds.isFinite, seconds >= 1 else { return nil }
         if seconds < 60 { return "for \(Int(seconds)) s" }
         if seconds < 3600 { return "for \(Int(seconds / 60)) min" }
         return "for \(Int(seconds / 3600)) h"
     }
 
-    static func detail(_ apps: [StuckApp]) -> String {
+    nonisolated static func detail(_ apps: [StuckApp]) -> String {
         switch apps.count {
         case 1: apps[0].isConfirmed ? "⌥⌘Esc to force quit" : "May recover by itself"
-        case 2: "and \(apps[1].name)"
+        // Under the title of the first one, so a different state has to be said.
+        case 2: "and \(apps[1].name)" + (apps[0].isConfirmed && !apps[1].isConfirmed ? " (slow)" : "")
         default: "and \(apps.count - 1) more"
         }
+    }
+}
+
+extension [StuckApp] {
+    /// The row in words: every app with its own state, and the advice where the row gives it.
+    public var spoken: String {
+        let states = map { app in
+            [app.name, StuckRow.title(app).lowercased(), StuckRow.duration(app.seconds)].compactMap { $0 }.joined(separator: ", ")
+        }
+        let advice = count == 1 ? [self[0].isConfirmed ? "Option Command Escape to force quit" : "May recover by itself"] : []
+        return (states + advice).joined(separator: ". ")
     }
 }

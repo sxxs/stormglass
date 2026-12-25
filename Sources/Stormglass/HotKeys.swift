@@ -53,8 +53,8 @@ final class HotKeys {
         if let ref = refs.removeValue(forKey: key) { UnregisterEventHotKey(ref) }
     }
 
-    /// False if another app holds the shortcut through the same API. True proves nothing:
-    /// apps that watch the keyboard in other ways are invisible here.
+    /// False only if another app holds the shortcut exclusively. True proves nothing: ordinary registrations,
+    /// like the ones above, are invisible here, and so are apps that watch the keyboard in other ways.
     static func seemsFree(_ shortcut: Shortcut) -> Bool {
         var ref: EventHotKeyRef?
         let status = RegisterEventHotKey(shortcut.keyCode, shortcut.modifiers, EventHotKeyID(signature: signature, id: 99),

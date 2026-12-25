@@ -31,6 +31,36 @@ import Testing
     }
 }
 
+@Suite struct SpokenTests {
+    private let memory = Reading(metric: .memory, total: 8 * 1_073_741_824, level: 0.98,
+                                 top: [ProcessUse(id: "a", name: "node", value: 2 * 1_073_741_824)], confidence: .settled)
+
+    @Test func warningColourIsSpoken() {
+        #expect(RowText(memory, othersMeasured: true).spoken(expanded: false, hot: true) == "8.0 GB, high memory pressure. node, 2.0 GB")
+        var s = Snapshot.empty
+        s.readings[2] = memory
+        #expect(s.spoken(expanded: false).contains("high memory pressure"))
+        s.readings[2].level = 0.2
+        #expect(!s.spoken(expanded: false).contains("high memory pressure"))
+    }
+
+    @Test func powerNoteIsSpokenOnlyWhereItIsShown() {
+        let text = RowText(Reading(metric: .power, total: 46, level: 0.6, top: [ProcessUse(id: "a", name: "ffmpeg", value: 24)], confidence: .settled),
+                           othersMeasured: true)
+        #expect(text.spoken(expanded: true).hasSuffix(text.note!))
+        #expect(!text.spoken(expanded: false).contains(text.note!))
+    }
+
+    @Test func stuckAppsKeepTheirOwnState() {
+        let photoshop = StuckApp(id: 1, name: "Photoshop", seconds: 23, isConfirmed: true)
+        let preview = StuckApp(id: 2, name: "Preview", seconds: 6, isConfirmed: false)
+        #expect([photoshop].spoken == "Photoshop, not responding, for 23 s. Option Command Escape to force quit")
+        #expect([photoshop, preview].spoken == "Photoshop, not responding, for 23 s. Preview, slow to respond, for 6 s")
+        #expect(StuckRow.detail([photoshop, preview]) == "and Preview (slow)")
+        #expect(Snapshot.empty.spoken(expanded: false, stuck: [preview]).hasSuffix("Preview, slow to respond, for 6 s. May recover by itself"))
+    }
+}
+
 @Suite struct SegmentCounterTests {
     @Test func smallChangesDoNotFlipASegment() {
         var c = SegmentCounter()

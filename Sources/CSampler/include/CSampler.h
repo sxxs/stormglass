@@ -26,6 +26,11 @@ typedef struct {
 } ls_gpu_client;
 
 typedef struct {
+    uint64_t entry;         // registry id of the drive, never reused
+    uint64_t read, written; // bytes since it was connected
+} ls_drive;
+
+typedef struct {
     char name[16];
     uint64_t received, sent;
 } ls_interface;
@@ -53,7 +58,8 @@ bool ls_command(int32_t pid, char *out, int capacity);
 bool ls_cpu_ticks(uint64_t *busy, uint64_t *idle);
 /// Returns the number of clients written. percent is -1 when the driver does not report it.
 int ls_gpu(int *percent, ls_gpu_client *out, int capacity);
-bool ls_disk(uint64_t *bytesRead, uint64_t *bytesWritten);
+/// Physical drives only. Returns the number written.
+int ls_disk(ls_drive *out, int capacity);
 /// Physical interfaces only: no loopback, tunnels, bridges or virtual machine networks.
 int ls_interfaces(ls_interface *out, int capacity);
 bool ls_memory_usage(ls_memory *out);

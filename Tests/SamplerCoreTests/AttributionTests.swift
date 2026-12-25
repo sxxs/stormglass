@@ -42,6 +42,25 @@ private func app(_ name: String) -> Group { Group(id: "app:" + name, kind: .app(
         #expect(shares == [terminal: .init(value: 2, count: 1)])
     }
 
+    @Test func withoutAnAppTheFirstProcessIsChargedInAnyOrder() {
+        let bash = tool("bash"), make = tool("make"), sleep = tool("sleep")
+        let members: [Attribution.Member] = [.init(group: sleep, value: 0, start: 30), .init(group: make, value: 0, start: 20),
+                                             .init(group: bash, value: 0, start: 10)]
+        for order in [members, members.reversed(), [members[1], members[2], members[0]]] {
+            #expect(Attribution.shares([.init(value: 4, members: order, hadExits: true)]) == [bash: .init(value: 4, count: 0)])
+        }
+    }
+
+    @Test func networkDriveIsTunnelledOnlyAsFarAsTheInterfacesSaySo() {
+        // The VPN carries 1, the drive reads 100.
+        let flows: [Attribution.Flow] = [.init(rate: 1, tunnelled: 0, isTunnel: true), .init(rate: 100, tunnelled: 0, isTunnel: false)]
+        #expect(Attribution.tunnelledPart(of: 1, in: flows, total: 101) == 0)
+        // Behind the VPN the drive adds nothing to what the VPN carries.
+        let behind: [Attribution.Flow] = [.init(rate: 105, tunnelled: 0, isTunnel: true), .init(rate: 100, tunnelled: 0, isTunnel: false),
+                                          .init(rate: 7, tunnelled: 0, isTunnel: false)]
+        #expect(Attribution.tunnelledPart(of: 1, in: behind, total: 112) == 100)
+    }
+
     @Test func smallCoalitionRestIsNoise() {
         let a = app("A")
         #expect(Attribution.shares([.init(value: 1.05, members: [.init(group: a, value: 1)], app: a)])[a]!.value == 1)

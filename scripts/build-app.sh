@@ -26,8 +26,6 @@ cp "$bin/Stormglass" "$app/Contents/MacOS/Stormglass"
 rm -rf "$dist/Stormglass.dSYM"
 dsymutil "$bin/Stormglass" -o "$dist/Stormglass.dSYM" || echo "warning: no debug symbols" >&2
 strip -S -x "$app/Contents/MacOS/Stormglass"
-# Resource bundles of the package targets, if there are any.
-find "$bin" -maxdepth 1 -name 'Stormglass_*.bundle' -exec cp -R {} "$app/Contents/Resources/" \;
 
 plist="$app/Contents/Info.plist"
 cp Resources/Info.plist "$plist"

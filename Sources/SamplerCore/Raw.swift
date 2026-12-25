@@ -20,9 +20,12 @@ struct Raw {
     var cpu: (busy: UInt64, idle: UInt64)?
     var gpuPercent: Int?
     var gpu = Timed<[UInt64: ls_gpu_client]>(value: [:], time: 0)
-    var disk: Timed<(read: UInt64, written: UInt64)>?
+    /// Per drive, as the counters of an ejected one disappear.
+    var disk: Timed<[UInt64: ls_drive]>?
     var interfaces = Timed<[String: (received: UInt64, sent: UInt64)]>(value: [:], time: 0)
     var network: Timed<[Int32: NetCount]>?
+    /// When the kernel's own counter, pid 0, was read. It comes later than the others.
+    var kernelNetworkTime: UInt64 = 0
     /// Counters of different network sources must not be subtracted from each other.
     var networkSource = 0
     /// Names of the mounted network volumes.
@@ -73,8 +76,10 @@ final class Sweeper {
         if ls_cpu_ticks(&busy, &idle) { raw.cpu = (busy, idle) }
         sweepGPU(&raw)
         if isCancelled() { return nil }
-        var read: UInt64 = 0, written: UInt64 = 0
-        if ls_disk(&read, &written) { raw.disk = .init(value: (read, written), time: ls_now()) }
+        withUnsafeTemporaryAllocation(of: ls_drive.self, capacity: 64) { buffer in
+            let drives = buffer[..<Int(ls_disk(buffer.baseAddress, 64))]
+            if !drives.isEmpty { raw.disk = .init(value: Dictionary(uniqueKeysWithValues: drives.map { ($0.entry, $0) }), time: ls_now()) }
+        }
         withUnsafeTemporaryAllocation(of: ls_interface.self, capacity: 64) { buffer in
             let n = Int(ls_interfaces(buffer.baseAddress, 64))
             raw.interfaces.time = ls_now()
@@ -90,15 +95,16 @@ final class Sweeper {
         if ls_memory_usage(&memory) { raw.memory = memory }
         if isCancelled() { return nil }
         if let net {
-            var counts = net.counts(timeout: 0.1)
+            raw.network = .init(value: net.counts(timeout: 0.1), time: ls_now())
             // The framework withholds the kernel's own sockets, and network drives run over those.
             let kernel = ["/usr/bin/nettop", "-P", "-n", "-x", "-L", "1", "-t", "external", "-J", "bytes_in,bytes_out", "-p", "0"]
-            counts[0] = children.run(kernel, timeout: 0.2).flatMap { Parse.nettop($0)[0] }
-            raw.network = .init(value: counts, time: ls_now())
+            raw.network!.value[0] = children.run(kernel, timeout: 0.2).flatMap { Parse.nettop($0)[0] }
+            raw.kernelNetworkTime = ls_now()
         } else if usesNettop {
             raw.networkSource = 1
             let arguments = ["/usr/bin/nettop", "-P", "-n", "-x", "-L", "1", "-t", "external", "-J", "bytes_in,bytes_out"]
             if let text = children.run(arguments) { raw.network = .init(value: Parse.nettop(text), time: ls_now()) }
+            raw.kernelNetworkTime = raw.network?.time ?? 0
         }
         return isCancelled() ? nil : raw
     }
@@ -126,9 +132,11 @@ final class Sweeper {
 
     private func sweepProcesses(_ raw: inout Raw) {
         let capacity = ls_process_capacity()
-        let list = [ls_proc](unsafeUninitializedCapacity: Int(capacity)) { buffer, count in
+        var list = [ls_proc](unsafeUninitializedCapacity: Int(capacity)) { buffer, count in
             count = Int(ls_processes(buffer.baseAddress, capacity))
         }
+        // The fallback must work without the ids, too.
+        if !options.useCoalitions { for i in list.indices { list[i].coalition = 0 } }
         raw.processes = .init(value: Dictionary(list.map { ($0.pid, $0) }, uniquingKeysWith: { $1 }), time: ls_now())
         guard options.useCoalitions, ls_coalition_available() else { return addHiddenProcesses(&raw) }
         var usage: [UInt64: ls_coalition] = [:]

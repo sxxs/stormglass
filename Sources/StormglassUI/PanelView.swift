@@ -91,6 +91,7 @@ private struct Row: View {
 
     @State private var counter = SegmentCounter()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.drawsGlass) private var drawsGlass
 
     var body: some View {
         let text = RowText(reading, othersMeasured: othersMeasured)
@@ -107,13 +108,14 @@ private struct Row: View {
             let shape = RoundedRectangle(cornerRadius: Token.moduleCorner, style: .continuous)
             shape.fill(palette.module).overlay(shape.strokeBorder(palette.moduleEdge))
         }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: counter)
+        // A picture shows the first frame, in which the colours would still be on their way.
+        .animation(reduceMotion || !drawsGlass ? nil : .easeOut(duration: 0.22), value: counter)
         .onChange(of: reading, initial: true) {
             counter.update(level: reading.level, confidence: reading.confidence)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(text.title)
-        .accessibilityValue(text.spoken(expanded: expanded))
+        .accessibilityValue(text.spoken(expanded: expanded, hot: counter.isHot && reading.confidence == .settled))
     }
 
     private var provisional: Bool { reading.confidence == .provisional && !palette.increasedContrast }

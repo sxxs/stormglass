@@ -61,8 +61,11 @@ int ls_processes(ls_proc *out, int capacity) {
     int *pids = malloc((size_t)capacity * sizeof(int));
     if (!pids) return 0;
     int found = proc_listpids(PROC_ALL_PIDS, 0, pids, capacity * (int)sizeof(int)) / (int)sizeof(int), n = 0;
+    char path[PROC_PIDPATHINFO_MAXSIZE];
     for (int i = 0; i < found; i++) {
         ls_proc p = {.pid = pids[i], .coalition = coalitionOf(pids[i])};
+        // Exited but not yet reaped: nobody to name, and its usage is already in the counters of its coalition.
+        if (pids[i] && !p.coalition && proc_pidpath(pids[i], path, sizeof path) <= 0) continue;
         struct rusage_info_v6 r;
         if (proc_pid_rusage(pids[i], RUSAGE_INFO_V6, (rusage_info_t *)&r) == 0) {
             p.readable = true;
@@ -207,24 +210,23 @@ static bool isDiskImage(io_object_t driver) {
     return image;
 }
 
-bool ls_disk(uint64_t *bytesRead, uint64_t *bytesWritten) {
+int ls_disk(ls_drive *out, int capacity) {
     io_iterator_t drivers;
     io_object_t driver;
-    bool found = false;
-    *bytesRead = *bytesWritten = 0;
-    if (IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOBlockStorageDriver"), &drivers)) return false;
+    int n = 0;
+    if (IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOBlockStorageDriver"), &drivers)) return 0;
     while ((driver = IOIteratorNext(drivers))) {
         CFDictionaryRef stats = isDiskImage(driver) ? NULL : copyProperty(driver, CFSTR("Statistics"), CFDictionaryGetTypeID());
         if (stats) {
-            *bytesRead += (uint64_t)number(stats, CFSTR("Bytes (Read)"));
-            *bytesWritten += (uint64_t)number(stats, CFSTR("Bytes (Write)"));
-            found = true;
+            ls_drive d = {.read = (uint64_t)number(stats, CFSTR("Bytes (Read)")), .written = (uint64_t)number(stats, CFSTR("Bytes (Write)"))};
+            IORegistryEntryGetRegistryEntryID(driver, &d.entry);
+            if (n < capacity) out[n++] = d;
             CFRelease(stats);
         }
         IOObjectRelease(driver);
     }
     IOObjectRelease(drivers);
-    return found;
+    return n;
 }
 
 int ls_interfaces(ls_interface *out, int capacity) {

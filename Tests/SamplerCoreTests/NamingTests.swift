@@ -1,3 +1,4 @@
+import CSampler
 import Foundation
 import Testing
 @testable import SamplerCore
@@ -34,6 +35,22 @@ import Testing
     @Test func appStartedFromAnotherAppHasAHost() {
         let i = Naming.identify(path: "/Applications/Foo.app/Contents/MacOS/Foo", command: "", leader: terminal)
         #expect(i.kind == .app(bundle: "/Applications/Foo.app") && i.host != nil)
+    }
+
+    @Test func theMajorityNamesACoalition() {
+        let chrome = "/Applications/Chrome.app/Contents/MacOS/Chrome", helper = "/S/WebKit.framework/XPCServices/W.xpc/Contents/MacOS/W"
+        #expect(Naming.leader([chrome, terminal, "/bin/zsh", terminal]) == terminal)
+        #expect(Naming.leader([terminal, chrome]) == terminal)
+        #expect(Naming.leader(["", helper, "/bin/zsh"]) == "/bin/zsh")
+        #expect(Naming.leader(["", helper]) == nil)
+    }
+
+    @Test func unknownCoalitionsAreNotOneCoalition() {
+        let catalog = Catalog()
+        let me = ls_proc(pid: getpid(), readable: true, coalition: 0, start: 1, image: 1, cpu: 0, footprint: 0, diskRead: 0, diskWritten: 0, energy: 0)
+        catalog.beginRound([me])
+        _ = catalog.group(of: me)
+        #expect(catalog.appGroup(ofCoalition: 0) == nil)
     }
 
     @Test func daemonsAreGroupedByPath() {

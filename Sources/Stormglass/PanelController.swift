@@ -167,8 +167,12 @@ final class PanelController {
     private func announce(_ snapshot: Snapshot) {
         guard !isAnnounced, snapshot.refinement >= 1, NSWorkspace.shared.isVoiceOverEnabled else { return }
         isAnnounced = true
+        say(snapshot.spoken(expanded: model.expanded, stuck: model.stuck))
+    }
+
+    private func say(_ text: String) {
         NSAccessibility.post(element: panel, notification: .announcementRequested, userInfo: [
-            .announcement: snapshot.spoken(expanded: model.expanded),
+            .announcement: text,
             .priority: NSAccessibilityPriorityLevel.high.rawValue,
         ])
     }
@@ -177,6 +181,8 @@ final class PanelController {
         let current = generation
         StuckApps.find { [weak self] stuck in
             guard let self, self.isVisible, self.generation == current, self.model.stuck != stuck else { return }
+            // After the announcement of the whole panel, only news: not every second that passes.
+            if self.isAnnounced, self.model.stuck.isEmpty { self.say(stuck.spoken) }
             self.model.stuck = stuck
             self.layout()
         }
@@ -303,6 +309,12 @@ final class PanelController {
         panel.setFrame(frame, display: true)
         shield.setFrame(visible, display: false)
         if isHovered { placeControls() }
+        // The panel may have shrunk or jumped away from a resting pointer. Never the other way round: a panel that
+        // opens under the pointer has to close by itself.
+        if pointerIsOnPanel, !visible.contains(NSEvent.mouseLocation) {
+            pointerIsOnPanel = false
+            hoverChanged()
+        }
     }
 
     private var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }

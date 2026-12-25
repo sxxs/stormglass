@@ -25,6 +25,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: Launch
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Read now: after an update in place the disk would tell the version of the new copy.
+        _ = Version.running
         guard !handOverToRunningCopy() else { return }
         NSApp.mainMenu = MainMenu.make()
         hotKeys.onPress = { [weak self] key, time in self?.pressed(key, at: time) }
@@ -32,6 +34,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if key != .escape { self?.send(.release(at: time)) }
         }
         enableShortcut()
+        // A URL may have opened the settings already, before the shortcut was tried.
+        if openedByURL { settings.refreshNote() }
         observeInterruptions()
         connectPanel()
 
@@ -42,25 +46,49 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Two copies would both answer the shortcut. The first one stays and shows its settings,
-    /// unless this one is another version: then the user is updating.
+    /// unless this one is another version: then the user is updating. At the same place the disk tells only the
+    /// version of this one, so there it takes over in any case, as it does when the other's files are gone.
     private func handOverToRunningCopy() -> Bool {
         guard let id = Bundle.main.bundleIdentifier,
               let other = NSRunningApplication.runningApplications(withBundleIdentifier: id)
                   .first(where: { $0.processIdentifier != getpid() && !$0.isTerminated }),
               let url = other.bundleURL else { return false }
-        if let version = Version(bundle: url), version != .running, other.terminate() {
+        let isSamePlace = url.resolvingSymlinksInPath().path == Bundle.main.bundleURL.resolvingSymlinksInPath().path
+        if isSamePlace || Version(bundle: url) != .running, other.terminate() {
             let deadline = Date(timeIntervalSinceNow: 3)
             while !other.isTerminated, Date() < deadline { RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05)) }
             if other.isTerminated { return false }
         }
-        NSWorkspace.shared.openApplication(at: url, configuration: .init()) { _, _ in
-            DispatchQueue.main.async { NSApp.terminate(nil) }
+        NSWorkspace.shared.openApplication(at: url, configuration: .init()) { _, error in
+            let failed = error != nil
+            DispatchQueue.main.async {
+                if failed { Self.explainOtherCopy() }
+                NSApp.terminate(nil)
+            }
         }
         return true
     }
 
+    private static func explainOtherCopy() {
+        let alert = NSAlert()
+        alert.messageText = "Another copy of Stormglass is running"
+        alert.informativeText = "It does not react. Quit it in Activity Monitor, then open Stormglass again."
+        NSApp.activate()
+        alert.runModal()
+    }
+
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        settings.show()
+        // The app was replaced while it ran. The new copy takes over from this one as soon as it starts.
+        if let version = Version(bundle: Bundle.main.bundleURL), version != .running {
+            let configuration = NSWorkspace.OpenConfiguration()
+            configuration.createsNewApplicationInstance = true
+            NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration) { [weak self] _, error in
+                let failed = error != nil
+                DispatchQueue.main.async { if failed { self?.openSettings() } }
+            }
+        } else {
+            openSettings()
+        }
         return false
     }
 

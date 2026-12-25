@@ -176,13 +176,33 @@ struct ShortcutTests {
         #expect(!first.escCloses)
         first.shortcut = shortcut(10, controlKey)
         first.autoCloseSeconds = 5
+        #expect(first.panelOffset == .zero)
+        first.panelOffset = CGVector(dx: -30, dy: 12)
         let second = Preferences(defaults: defaults)
         #expect(second.shortcut == shortcut(10, controlKey))
         #expect(second.autoCloseSeconds == 5)
+        #expect(second.panelOffset == CGVector(dx: -30, dy: 12))
         defaults.set(-4, forKey: "shortcutKeyCode")
         defaults.set(-1, forKey: "autoCloseSeconds")
+        defaults.set(Double.infinity, forKey: "panelOffsetX")
         let third = Preferences(defaults: defaults)
         #expect(third.shortcut == .standard)
         #expect(third.autoCloseSeconds == 20)
+        #expect(third.panelOffset == .zero)
+    }
+
+    @Test func versionIsReadFromTheDiskEachTime() throws {
+        let app = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).app")
+        let contents = app.appendingPathComponent("Contents")
+        try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: app) }
+        #expect(Version(bundle: app) == nil)
+        for build in ["7", "8"] {
+            let info = ["CFBundleShortVersionString": "1.2", "CFBundleVersion": build]
+            try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+                .write(to: contents.appendingPathComponent("Info.plist"))
+            #expect(Version(bundle: app) == Version(info: info))
+            #expect(Version(bundle: app)?.label == "1.2 (\(build))")
+        }
     }
 }

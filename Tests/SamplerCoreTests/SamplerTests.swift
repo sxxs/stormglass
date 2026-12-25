@@ -4,7 +4,7 @@ import StormglassModel
 import Testing
 @testable import SamplerCore
 
-/// Runs against the real machine, one test at a time, because they count descriptors and threads.
+/// Runs against the real machine, one test at a time, because they count descriptors and children.
 @Suite(.serialized) @MainActor struct SamplerTests {
     final class Box { var snapshots: [Snapshot] = [] }
 
@@ -59,7 +59,38 @@ import Testing
         try await Task.sleep(for: .milliseconds(500))
         #expect(descriptors() <= before)
         var info = siginfo_t()
-        #expect(waitid(P_ALL, 0, &info, WEXITED | WNOHANG | WNOWAIT) == -1 || info.si_pid == 0)
+        // No child at all: one that still runs would not fail the call.
+        let result = waitid(P_ALL, 0, &info, WEXITED | WNOHANG | WNOWAIT), error = errno
+        #expect(result == -1 && error == ECHILD)
+    }
+
+    @Test func exitedChildrenAreNoProcesses() {
+        var pid: Int32 = 0, argv: [UnsafeMutablePointer<CChar>?] = [strdup("/usr/bin/true"), nil]
+        defer { free(argv[0]) }
+        #expect(posix_spawn(&pid, "/usr/bin/true", nil, nil, &argv, nil) == 0)
+        var info = siginfo_t()
+        #expect(waitid(P_PID, id_t(pid), &info, WEXITED | WNOWAIT) == 0)
+        let capacity = ls_process_capacity()
+        let list = [ls_proc](unsafeUninitializedCapacity: Int(capacity)) { $1 = Int(ls_processes($0.baseAddress, capacity)) }
+        #expect(list.contains { $0.pid == getpid() } && list.contains { $0.pid == 0 } && !list.contains { $0.pid == pid })
+        waitpid(pid, nil, 0)
+    }
+
+    /// A shell that execs, seen as another user's process: without start time and image.
+    @Test func execOfAnUnreadableProcessIsNoticed() async throws {
+        var pid: Int32 = 0
+        let words = ["/bin/sh", "-c", "sleep 0.4; exec /bin/sleep 5"]
+        var argv: [UnsafeMutablePointer<CChar>?] = words.map { strdup($0) } + [nil]
+        defer { argv.forEach { free($0) } }
+        #expect(posix_spawn(&pid, "/bin/sh", nil, nil, &argv, nil) == 0)
+        defer { kill(pid, SIGKILL); waitpid(pid, nil, 0) }
+        let catalog = Catalog(), p = ls_proc(pid: pid, readable: false, coalition: 0, start: 0, image: 0, cpu: 0, footprint: 0, diskRead: 0, diskWritten: 0, energy: 0)
+        catalog.beginRound([p])
+        let before = catalog.group(of: p)
+        catalog.endRound()
+        try await Task.sleep(for: .milliseconds(1000))
+        catalog.beginRound([p])
+        #expect(before.service != "sleep" && catalog.group(of: p).service == "sleep")
     }
 
     @Test func childRunnerReadsTimesOutAndCancels() async {

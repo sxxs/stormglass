@@ -37,7 +37,7 @@ If an app stops answering, a row for it appears at the bottom: "Slow to respond"
 
 ### Power
 
-The figure on the left is what the whole Mac draws, including the display. The figure for each app is an estimate by macOS and covers only processor and graphics, so the apps never add up to the total. It is not the "Energy Impact" of Activity Monitor, which has no unit.
+The figure on the left is what the whole Mac draws, including the display. The figure for each app is an estimate by macOS and covers only processor, graphics and Neural Engine, so the apps normally add up to less than the total. Right after a load starts, the meter lags a second or two; until then the figure on the left is at least the sum of the apps. It is not the "Energy Impact" of Activity Monitor, which has no unit.
 
 **Settings:** click the gear that appears with the pointer on the panel, right-click the panel, or open Stormglass again while it is running. There you can change the shortcut and the closing time, let Esc close the panel, open Stormglass at login, or quit it.
 

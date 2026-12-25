@@ -55,8 +55,8 @@ enum Difference {
                 readableCPU += cpuValue!
                 readableDisk += diskValue!
             }
-            cpu[p.coalition, default: .init(members: [])].members.append(.init(group: group, value: cpuValue))
-            disk[p.coalition, default: .init(members: [])].members.append(.init(group: group, value: diskValue))
+            cpu[p.coalition, default: .init(members: [])].members.append(.init(group: group, value: cpuValue, start: p.start))
+            disk[p.coalition, default: .init(members: [])].members.append(.init(group: group, value: diskValue, start: p.start))
         }
         if let old = a.coalitions, let new = b.coalitions {
             let window = seconds(old.time, new.time)
@@ -90,7 +90,10 @@ enum Difference {
         r.disk.shares = Attribution.shares(Array(disk.values))
         if let old = a.disk, let new = b.disk {
             let window = seconds(old.time, new.time)
-            r.disk.total = (rate(old.value.read, new.value.read, window) ?? 0, rate(old.value.written, new.value.written, window) ?? 0)
+            r.disk.total = new.value.reduce((0, 0)) { sum, drive in
+                guard let before = old.value[drive.key] else { return sum }
+                return (sum.0 + (rate(before.read, drive.value.read, window) ?? 0), sum.1 + (rate(before.written, drive.value.written, window) ?? 0))
+            }
         }
         charge(&r.disk, total: r.disk.total.map { $0.0 + $0.1 }, floor: 1e6, share: 0.3, catalog)
 
@@ -110,7 +113,7 @@ enum Difference {
 
     private static func gpuPerProcess(from a: Raw, to b: Raw) -> [Int32: Double] {
         let window = seconds(a.gpu.time, b.gpu.time)
-        let newest = a.gpu.value.keys.max() ?? 0
+        let newest = a.gpu.value.keys.max() ?? .max
         var perProcess: [Int32: Double] = [:]
         for (id, c) in b.gpu.value {
             guard let before = a.gpu.value[id]?.gpu ?? (id > newest ? 0 : nil) else { continue }
@@ -130,7 +133,7 @@ enum Difference {
         for p in b.processes.value.values {
             let watts = baseline(for: p, in: a).map { (rate($0.energy, p.energy, window) ?? 0) / 1e9 }
             readable += watts ?? 0
-            coalitions[p.coalition, default: .init(members: [])].members.append(.init(group: catalog.group(of: p), value: watts))
+            coalitions[p.coalition, default: .init(members: [])].members.append(.init(group: catalog.group(of: p), value: watts, start: p.start))
             pids[p.coalition, default: []].append(p.pid)
         }
         if let old = a.coalitions, let new = b.coalitions {
@@ -175,11 +178,12 @@ enum Difference {
             load.shares[group, default: .init()].value = min(1, load.shares[group, default: .init()].value + v)
             load.shares[group]!.count += 1
         }
-        if let percent = b.gpuPercent {
-            load.total = (Double(percent) / 100, 0)
-            charge(&load, total: load.total!.0, floor: 0.1, share: 0.5, catalog)
-        } else if !b.gpu.value.isEmpty {
+        // The driver's percentage is the state at one moment and jumps between 0 and 100 under a steady load. So it
+        // counts only where nothing else is known, and never as proof that somebody is missing from the list.
+        if !b.gpu.value.isEmpty {
             load.total = (min(1, perProcess.values.reduce(0, +)), 0)
+        } else if let percent = b.gpuPercent {
+            load.total = (Double(percent) / 100, 0)
         }
     }
 
@@ -195,9 +199,9 @@ enum Difference {
             load.total = (Double(received) / window, Double(sent) / window)
         }
         guard let old = a.network, let new = b.network, a.networkSource == b.networkSource else { return }
-        let netWindow = seconds(old.time, new.time)
+        let netWindow = seconds(old.time, new.time), kernelWindow = seconds(a.kernelNetworkTime, b.kernelNetworkTime)
         guard netWindow > 0 else { return }
-        var groups: [Group] = [], flows: [Attribution.Flow] = []
+        var groups: [Group] = [], flows: [Attribution.Flow] = [], kernel: Int?
         for (pid, count) in new.value {
             // A process that just exited is still in the earlier sweep; its last bytes belong to it.
             let p = b.processes.value[pid] ?? a.processes.value[pid]
@@ -205,12 +209,18 @@ enum Difference {
             if pid == 0, old.value[0] == nil { continue }
             // A pid that changed hands keeps no old counters of its own; the sum still counts each byte once.
             let before = old.value[pid] ?? NetCount(tunnelled: count.tunnelled.map { _ in 0 })
-            let rate = (rate(before.received, count.received, netWindow) ?? 0) + (rate(before.sent, count.sent, netWindow) ?? 0)
+            let window = pid == 0 ? kernelWindow : netWindow
+            let rate = (rate(before.received, count.received, window) ?? 0) + (rate(before.sent, count.sent, window) ?? 0)
             guard rate > 0 else { continue }
-            let tunnelled = count.tunnelled.map { self.rate(before.tunnelled ?? 0, $0, netWindow) ?? 0 } ?? rate
+            var tunnelled = count.tunnelled.map { self.rate(before.tunnelled ?? 0, $0, window) ?? 0 } ?? rate
+            // Here everyone but the kernel tells the tunnelled part; the kernel's is worked out below.
+            if pid == 0, b.networkSource == 0 { tunnelled = 0; kernel = flows.count }
             // Nobody left to name, but these bytes must still not be blamed on the VPN extension.
             groups.append(pid == 0 && !b.drives.isEmpty ? catalog.networkDrive : p.map(catalog.group(of:)) ?? catalog.system)
             flows.append(.init(rate: rate, tunnelled: tunnelled, isTunnel: p.map(catalog.isTunnel) ?? false))
+        }
+        if let kernel, let total = load.total {
+            flows[kernel].tunnelled = Attribution.tunnelledPart(of: kernel, in: flows, total: total.0 + total.1)
         }
         let (rates, tunnelled) = Attribution.lookPastTunnels(flows)
         load.tunnelled = tunnelled

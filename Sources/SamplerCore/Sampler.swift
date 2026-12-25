@@ -16,7 +16,7 @@ public final class Sampler: Sampling {
 
     public init() { options = Options() }
 
-    /// For tests and diagnostics: runs without the private interfaces, as on a macOS that dropped them.
+    /// For tests and diagnostics: false does without NetworkStatistics and coalitions, the two that have a fallback.
     package init(usePrivateInterfaces: Bool) {
         options = Options(useNetworkStatistics: usePrivateInterfaces, useCoalitions: usePrivateInterfaces)
     }
@@ -142,7 +142,7 @@ private final class Session: @unchecked Sendable {
             presenter.forget()
             return schedule()
         }
-        catalog.beginRound()
+        catalog.beginRound(raw.processes.value.values)
         var rates = Difference.rates(from: previous, to: raw, catalog: catalog, cores: cores)
         // Looking up a thousand names keeps us busy ourselves at first. On an idle Mac that alone would rank first.
         if step < 2, let own = raw.processes.value[getpid()] { rates.cpu.shares[catalog.group(of: own)] = nil; rates.power.shares[catalog.group(of: own)] = nil }
@@ -165,7 +165,7 @@ private final class Session: @unchecked Sendable {
     }
 
     private func presentInstant(_ raw: Raw) {
-        catalog.beginRound()
+        catalog.beginRound(raw.processes.value.values)
         let alive = presentMemory(raw)
         if let percent = raw.gpuPercent {
             presenter.update(.gpu, with: Load(total: (Double(percent) / 100, 0)), confidence: .provisional, average: false, alive: alive)

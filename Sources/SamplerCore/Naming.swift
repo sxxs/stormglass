@@ -91,6 +91,17 @@ enum Naming {
         return Identity(id: "tool:" + (path.isEmpty ? name : path), kind: .tool(name: name), service: service)
     }
 
+    /// The executable that stands for a coalition. paths: who is responsible for each member, in the order of the pids.
+    /// The majority decides, as Terminal's coalition may also hold a helper of Chrome.
+    static func leader(_ paths: [String]) -> String? {
+        var votes: [String: Int] = [:]
+        for app in paths.compactMap(outerApp) { votes[app, default: 0] += 1 }
+        let most = votes.values.max()
+        return paths.first { path in outerApp(path).map { votes[$0] == most } ?? false }
+            // A helper that outlived or preceded its app must not name the coalition.
+            ?? paths.first { !$0.isEmpty && !isHelper($0) }
+    }
+
     static func toolName(path: String, command: String) -> String {
         var parts = path.split(separator: "/").map(String.init)
         guard var name = parts.popLast() else { return command.isEmpty ? "Unknown" : command }
@@ -137,7 +148,14 @@ final class Catalog {
     private let buffer = UnsafeMutablePointer<CChar>.allocate(capacity: 4096)
     deinit { buffer.deallocate() }
 
-    func beginRound() { round += 1 }
+    /// Decides who stands for each new coalition before any of its members is named.
+    func beginRound(_ processes: some Sequence<ls_proc>) {
+        round += 1
+        var members: [UInt64: [Int32]] = [:]
+        // 0 means unknown, not a coalition that all of them share.
+        for p in processes where p.coalition != 0 && leaders[p.coalition] == nil { members[p.coalition, default: []].append(p.pid) }
+        for (id, pids) in members { leaders[id] = Naming.leader(pids.sorted().map(responsiblePath)) }
+    }
 
     /// Forgets exited processes.
     func endRound() { entries = entries.filter { $0.value.seen == round } }
@@ -145,31 +163,34 @@ final class Catalog {
     func path(_ pid: Int32) -> String { ls_path(pid, buffer, 4096) ? String(cString: buffer) : "" }
     private func command(_ pid: Int32) -> String { ls_command(pid, buffer, 4096) ? String(cString: buffer) : "" }
 
-    /// The executable that stands for a whole coalition.
-    private func leader(of coalition: UInt64, member pid: Int32, path: String) -> String {
-        if let known = leaders[coalition] { return known }
+    /// The executable that macOS holds responsible for a process, possibly its own.
+    private func responsiblePath(_ pid: Int32) -> String {
         let responsible = ls_responsible_pid(pid)
-        let found = responsible > 0 && responsible != pid ? self.path(responsible) : path
-        // A helper that outlived or preceded its app must not name the coalition for good.
-        if !found.isEmpty, !Naming.isHelper(found) { leaders[coalition] = found }
-        return found
+        return path(responsible > 0 ? responsible : pid)
     }
 
     func group(of p: ls_proc) -> Group {
         if p.pid == 0 { return intern(Naming.kernel) }
         let key = Key(p)
-        if entries[key] != nil {
+        if let known = entries[key], known.seen == round || !hasNewProgram(p, known) {
             entries[key]!.seen = round
-            return entries[key]!.group
+            return known.group
         }
         let path = path(p.pid)
-        let leader = leader(of: p.coalition, member: p.pid, path: path)
+        let leader = leaders[p.coalition] ?? responsiblePath(p.pid)
         // The command is needed only where the path does not give a usable name.
         let needsCommand = path.isEmpty || Naming.isVersion((path as NSString).lastPathComponent)
         let identity = Naming.identify(path: path, command: needsCommand ? command(p.pid) : "", leader: leader)
         let group = intern(identity)
         entries[key] = Entry(group: group, path: path, seen: round)
         return group
+    }
+
+    /// The key of another user's process holds no image, so there an exec shows only in the path. Gone means exited.
+    private func hasNewProgram(_ p: ls_proc, _ known: Entry) -> Bool {
+        guard p.start == 0 else { return false }
+        let now = path(p.pid)
+        return !now.isEmpty && now != known.path
     }
 
     private func intern(_ i: Naming.Identity) -> Group {

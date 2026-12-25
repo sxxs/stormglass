@@ -25,7 +25,7 @@ enum Sample {
     /// Nothing the user started, yet the fans run: background services.
     static let services = Snapshot(readings: [
         reading(.cpu, 0.44, 0.6, nil, [use("Spotlight index", 3.1, real: "mds_stores", "Often: Many new or changed files, or after a macOS update"), use("Photo analysis", 1.2), use("macOS kernel", 0.4)]),
-        reading(.gpu, 0.12, 0.27, nil, [use("Photo analysis", 0.09, real: "photoanalysisd", "Often: New photos, while the Mac is idle and charging"), use("Screen drawing", 0.03)]),
+        reading(.gpu, 0.12, 0.27, nil, [use("Photo analysis", 0.09, real: "photoanalysisd", "Often: New photos, usually while the Mac is idle"), use("Screen drawing", 0.03)]),
         reading(.memory, 17.8 * gb, 0.3, nil, [use("Safari", 4.4 * gb), use("Mail", 0.9 * gb), use("Finder", 0.3 * gb)]),
         reading(.disk, 38 * mb, 0.58, .read, [use("Spotlight index", 31 * mb, real: "mds_stores", "Often: Many new or changed files, or after a macOS update"), use("Photo analysis", 6 * mb)]),
         reading(.network, 26 * mb, 0.82, .down, [use("Network drive", 24 * mb, in: "Archive", "Files on a server, read or written by macOS"), use("Mail", 0.3 * mb)]),

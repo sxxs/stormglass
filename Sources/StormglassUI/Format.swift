@@ -96,11 +96,15 @@ extension Snapshot {
     var hasSettledRate: Bool { readings.contains { $0.metric != .memory && $0.confidence == .settled } }
 
     /// The whole panel in words.
-    public func spoken(expanded: Bool) -> String {
-        Metric.allCases.map {
+    public func spoken(expanded: Bool, stuck: [StuckApp] = []) -> String {
+        let rows = Metric.allCases.map {
             let text = RowText(self[$0], othersMeasured: hasSettledRate)
-            return "\(text.title): \(text.spoken(expanded: expanded))"
-        }.joined(separator: ". ")
+            var counter = SegmentCounter()
+            counter.update(level: self[$0].level, confidence: self[$0].confidence)
+            let hot = counter.isHot && self[$0].confidence == .settled
+            return "\(text.title): \(text.spoken(expanded: expanded, hot: hot))"
+        }
+        return (rows + (stuck.isEmpty ? [] : [stuck.spoken])).joined(separator: ". ")
     }
 }
 
@@ -132,7 +136,7 @@ struct RowText {
     /// What the expanded view says below the meter.
     var note: String? {
         // Otherwise the figures on the right look like parts of the total on the left.
-        if metric == .power { return "Whole Mac with display. Apps: processor and graphics only" }
+        if metric == .power { return "Whole Mac with display. Apps: processor, graphics, Neural Engine" }
         if case .busy = state { return top[0].purpose }
         return nil
     }
@@ -147,7 +151,9 @@ struct RowText {
         return parts.joined(separator: " · ")
     }
 
-    func spoken(expanded: Bool) -> String {
+    /// hot: the row wears the warning colour, which for memory cannot be told from the figure.
+    func spoken(expanded: Bool, hot: Bool = false) -> String {
+        let spokenTotal = spokenTotal.map { hot ? $0 + (metric == .memory ? ", high memory pressure" : ", high load") : $0 }
         switch state {
         case .waiting: return [spokenTotal, "measuring"].compactMap { $0 }.joined(separator: ", ")
         case .unattributed: return [spokenTotal, "process unknown"].compactMap { $0 }.joined(separator: ", ")
@@ -159,7 +165,7 @@ struct RowText {
                  use.host.map { "in \($0)" }, use.suspect.map { "probably because of \($0)" },
                  expanded ? use.purpose : nil].compactMap { $0 }.joined(separator: ", ")
             }
-            return ([spokenTotal] + names + [viaVPN ? "via VPN" : nil]).compactMap { $0 }.joined(separator: ". ")
+            return ([spokenTotal] + names + [viaVPN ? "via VPN" : nil, expanded && metric == .power ? note : nil]).compactMap { $0 }.joined(separator: ". ")
         }
     }
 

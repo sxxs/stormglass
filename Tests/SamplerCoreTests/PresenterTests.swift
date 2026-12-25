@@ -20,6 +20,27 @@ import Testing
         #expect(!p.snapshot[.network].viaVPN)
     }
 
+    @Test func loadWithoutANameStaysWhenTheOnlyNamedProcessQuits() {
+        let p = Presenter()
+        p.update(.network, with: load([curl: 65e6], total: 100e6), confidence: .settled, average: false, alive: [curl])
+        p.update(.network, with: load([:], total: 35e6), confidence: .settled, average: true, alive: [])
+        #expect(abs(p.snapshot[.network].total! - 35e6) < 1)
+    }
+
+    @Test func directionIsShownOnlyIfNearlyAllGoesThatWay() {
+        let p = Presenter()
+        func flow(_ read: Double, _ written: Double) -> Flow? {
+            p.update(.disk, with: Load(total: (read, written)), confidence: .settled, average: false, alive: [])
+            return p.snapshot[.disk].flow
+        }
+        #expect(flow(95e6, 105e6) == nil && flow(0, 0) == nil)
+        #expect(flow(15e6, 85e6) == nil)
+        #expect(flow(5e6, 95e6) == .write)
+        #expect(flow(15e6, 85e6) == .write)
+        #expect(flow(30e6, 70e6) == nil)
+        #expect(flow(100e6, 0) == .read)
+    }
+
     @Test func missingSourceStaysUnmeasured() {
         let p = Presenter()
         p.update(.disk, with: Load(), confidence: .settled, average: false, alive: [])
