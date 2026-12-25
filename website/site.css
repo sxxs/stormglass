@@ -120,9 +120,11 @@ dt { font-weight: 700; font-size: 24px; line-height: 1.2; }
 dd { font-weight: 500; }
 .take { font-weight: 500; }
 .get .download { background: var(--ink); color: #fff; }
-aside { color: #eef5f1; grid-column: 1 / -1; display: flex; align-items: center; gap: 32px; margin-top: 110px; font-weight: 500; }
+aside { color: #eef5f1; grid-column: 1 / -1; display: flex; align-items: center; gap: 32px; margin-top: 170px; font-weight: 500; }
 aside img { flex: none; width: clamp(110px, 14vw, 180px); height: auto; }
 aside p { max-width: 38em; margin-top: 8px; }
+aside p + h3 { margin-top: 26px; }
+.why { margin-bottom: clamp(72px, 8vw, 130px); }
 footer { font-size: 17px; background: var(--deep); color: #d5e3de; }
 
 .document { background: var(--mist); }

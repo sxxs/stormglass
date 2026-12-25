@@ -8,6 +8,8 @@ Stormglass shows how busy your Mac is, and which app is to blame, for as long as
 
 Press ⌃⌥⌘M. A small panel appears over whatever you are doing, with one row each for CPU, GPU, memory, disk, network and power: a coarse level meter, the total, and the process at the top. Let go and it is gone.
 
+It is for the quick look in between. Until now that meant opening Activity Monitor and working through its tables, or installing a complete monitoring tool.
+
 Stormglass has no Dock icon and no menu bar icon. While the panel is hidden, it measures nothing.
 
 A storm glass is a sealed glass whose crystals were said to announce the weather. Captain Nemo has one on board the *Nautilus*. The real ones were notoriously unreliable; this one is meant to do better.
@@ -70,7 +72,7 @@ open -g "stormglass://show?top=3"  # three processes per row
 
 Stormglass needs macOS 26 or later and a Mac with Apple silicon. So far it has only been tested on macOS 27.
 
-Move `Stormglass.app` to your Applications folder and open it. It asks for no permissions. To remove it, turn off "Open at login", quit it and delete the app. `defaults delete de.dominikherrmann.stormglass` removes its settings.
+Move `Stormglass.app` to your Applications folder and open it. At the first start, a window shows the shortcut and lets you practise it; the settings bring it back. It asks for no permissions. To remove it, turn off "Open at login", quit it and delete the app. `defaults delete de.dominikherrmann.stormglass` removes its settings.
 
 To update, open the new version: it quits the old one and takes over.
 
@@ -123,6 +125,10 @@ This makes `dist.noindex/Stormglass-<version>.zip`.
 The pictures and the video come from `swift run StormglassPromo stills <folder>` and `video <folder>`, with made-up readings and imitated glass, so that no screen content gets into them.
 
 The package also contains `stormglass-cli`, which prints the same readings in the terminal: `swift run -c release stormglass-cli --help`.
+
+## How it was made
+
+Stormglass was built with [Claude Code](https://claude.com/claude-code).
 
 ## License
 

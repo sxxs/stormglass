@@ -19,6 +19,16 @@ enum Placement {
         return CGPoint(x: x.rounded(), y: y.rounded())
     }
 
+    /// For a window that must stay readable while the panel is open: left of the panel's usual place,
+    /// or at the lower edge if the screen is too narrow for both.
+    static func beside(_ panel: CGSize, size: CGSize, frame: CGRect, visible: CGRect) -> CGPoint {
+        let usable = visible.insetBy(dx: margin, dy: margin), home = home(for: panel, frame: frame)
+        let left = home.x - 2 * margin - size.width
+        guard left >= usable.minX else { return CGPoint(x: (frame.midX - size.width / 2).rounded(), y: usable.minY) }
+        let y = max(usable.minY, min(home.y + panel.height - size.height, usable.maxY - size.height))
+        return CGPoint(x: left.rounded(), y: y.rounded())
+    }
+
     static func home(for size: CGSize, frame: CGRect) -> CGPoint {
         CGPoint(x: frame.midX - size.width / 2, y: frame.maxY - frame.height * topFraction - size.height)
     }

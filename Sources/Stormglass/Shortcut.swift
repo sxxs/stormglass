@@ -76,9 +76,9 @@ extension Shortcut {
         return Shortcut(keyCode: code ?? UInt32(kVK_ANSI_M), modifiers: modifiers)
     }
 
-    var label: String {
-        symbols + KeyNames.name(keyCode, layout: KeyNames.currentLayout())
-    }
+    var keyName: String { KeyNames.name(keyCode, layout: KeyNames.currentLayout()) }
+
+    var label: String { symbols + keyName }
 
     /// Whether macOS itself uses this shortcut (System Settings, Keyboard).
     var isUsedBySystem: Bool {

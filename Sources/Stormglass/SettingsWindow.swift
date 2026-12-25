@@ -29,7 +29,8 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
 
     private func make() -> NSWindow {
         let view = SettingsView(preferences: preferences, recorder: recorder, loginItem: loginItem,
-                                showPanel: { [weak self] in self?.app?.send(.show(expanded: false)) })
+                                showPanel: { [weak self] in self?.app?.send(.show(expanded: false)) },
+                                practise: { [weak self] in self?.app?.showWelcome() })
         let host = NSHostingController(rootView: view)
         let window = NSWindow(contentViewController: host)
         window.styleMask = [.titled, .closable]
@@ -58,6 +59,7 @@ struct SettingsView: View {
     let recorder: ShortcutRecorder
     let loginItem: LoginItem
     let showPanel: () -> Void
+    let practise: () -> Void
 
     var body: some View {
         Form {
@@ -97,6 +99,7 @@ struct SettingsView: View {
                 HStack {
                     Button("Quit Stormglass") { NSApp.terminate(nil) }
                     Spacer()
+                    Button("Practice…", action: practise)
                     Button("Show Panel", action: showPanel).keyboardShortcut(.defaultAction)
                 }
                 }

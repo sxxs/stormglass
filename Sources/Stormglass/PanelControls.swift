@@ -50,6 +50,7 @@ final class HandleView: NSView {
 final class ControlsModel {
     var isPinned = false
     var isExpanded = false
+    /// Set after the buttons are drawn, and not observed: views must look them up at the click, not keep a copy.
     @ObservationIgnored var onExpand: () -> Void = {}
     @ObservationIgnored var onPin: () -> Void = {}
     @ObservationIgnored var onSettings: () -> Void = {}
@@ -65,10 +66,10 @@ struct ControlsView: View {
     var body: some View {
         HStack(spacing: 2) {
             button(model.isExpanded ? "Show less" : "Show the top 3 (⇧)",
-                   model.isExpanded ? "chevron.up" : "chevron.down", model.onExpand)
-            button(model.isPinned ? "Do not keep open (⌥)" : "Keep open (⌥)", model.isPinned ? "pin.fill" : "pin", model.onPin)
-            button("Settings", "gearshape", model.onSettings)
-            button("Close", "xmark", model.onClose)
+                   model.isExpanded ? "chevron.up" : "chevron.down") { model.onExpand() }
+            button(model.isPinned ? "Do not keep open (⌥)" : "Keep open (⌥)", model.isPinned ? "pin.fill" : "pin") { model.onPin() }
+            button("Settings", "gearshape") { model.onSettings() }
+            button("Close", "xmark") { model.onClose() }
         }
         .frame(width: Self.size.width, height: Self.size.height)
         .glassEffect(.regular, in: .capsule)

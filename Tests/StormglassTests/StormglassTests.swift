@@ -79,6 +79,33 @@ struct TriggerMachineTests {
     }
 }
 
+struct PracticeTests {
+    private func run(_ events: [TriggerMachine.Event]) -> Practice {
+        var machine = TriggerMachine(), practice = Practice()
+        for event in events {
+            let old = machine.state
+            _ = machine.handle(event)
+            practice.observe(event, from: old, to: machine.state)
+        }
+        return practice
+    }
+
+    @Test func countsWhatTheMachineMadeOfIt() {
+        #expect(run([.press(expanded: false, at: 0)]).done.isEmpty)
+        #expect(run([.press(expanded: false, at: 0), .release(at: 1)]).done == [.hold])
+        #expect(run([.press(expanded: false, at: 0), .release(at: 0.1)]).done == [.tap])
+        #expect(run([.press(expanded: false, at: 0), .release(at: 0.1), .switchView]).done == [.tap, .topThree])
+        #expect(run([.show(expanded: false), .dismiss]).done.isEmpty)
+        #expect(run([.show(expanded: true), .switchView]).done.isEmpty)
+    }
+
+    @Test func leadsThroughTheSteps() {
+        #expect(Practice().next == .hold)
+        #expect(run([.press(expanded: false, at: 0), .release(at: 0.1)]).next == .hold)
+        #expect(run([.press(expanded: false, at: 0), .release(at: 1), .press(expanded: true, at: 2), .release(at: 2.1)]).next == nil)
+    }
+}
+
 struct CommandTests {
     @Test(arguments: [
         ("stormglass://show", Command.show(expanded: false)), ("stormglass://show?top=3", .show(expanded: true)),
@@ -117,6 +144,15 @@ struct PlacementTests {
         let o = Placement.origin(for: size, frame: second, visible: second)
         #expect(o.x == -1160)
         #expect(second.contains(CGRect(origin: o, size: size)))
+    }
+
+    @Test func welcomeWindowLeavesThePanelFree() {
+        let panel = CGSize(width: 440, height: 370), size = CGSize(width: 420, height: 560)
+        let place = CGRect(origin: Placement.beside(panel, size: size, frame: frame, visible: visible), size: size)
+        #expect(visible.contains(place))
+        #expect(!place.intersects(CGRect(origin: Placement.home(for: panel, frame: frame), size: panel)))
+        let narrow = CGRect(x: 0, y: 0, width: 1024, height: 768)
+        #expect(narrow.contains(CGRect(origin: Placement.beside(panel, size: size, frame: narrow, visible: narrow), size: size)))
     }
 
     @Test func tooTallKeepsTheTop() {

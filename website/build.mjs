@@ -91,7 +91,7 @@ function home(t) {
 <div class="words"><h1>${t.h1}</h1><p>${t.lead}</p>${button(t, path)}<p class="needs">${t.needs}</p></div>
 <button class="pause" id="pause" type="button" hidden data-play="${esc(t.play)}">${t.pause}</button>
 </section>
-<section class="situations" id="situations"><h2>${t.situations.title}</h2><p class="intro">${t.situations.intro}</p>
+<section class="situations" id="situations"><div class="why"><h2>${t.why.title}</h2><p class="intro">${t.why.text}</p></div><h2>${t.situations.title}</h2><p class="intro">${t.situations.intro}</p>
 <div class="map">${t.situations.items.map((s, i) => `<article>${panel([update, calm, calm][i].slice(0, i === 1 ? 3 : 6), { label: s.panel, stuck: i === 1, expanded: i === 0 })}<h3>${s.title}</h3><p>${s.text}</p></article>`).join('')}</div>
 <canvas id="rows" aria-hidden="true"></canvas></section>
 <section class="names" id="names"><h2>${t.names.title}</h2><p class="intro">${t.names.intro.replace('{n}', services.length)}</p>
@@ -102,7 +102,7 @@ function home(t) {
 <div><h2>${t.limits.title}</h2><ul>${t.limits.items.map(p => `<li>${p}</li>`).join('')}</ul></div></section>
 <section class="get" id="get"><canvas id="calm" aria-hidden="true"></canvas><h2>${t.get.title}</h2><dl>${t.get.keys.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
 <div class="take"><p>${t.get.text}</p>${button(t, path)}<p class="needs">${t.needs}</p></div>
-<aside><img src="${path}icon.png" alt="${esc(t.nemo.alt)}" width="180" height="180" loading="lazy"><div><h3>${t.nemo.title}</h3><p>${t.nemo.text}</p></div></aside></section>
+<aside><img src="${path}icon.png" alt="${esc(t.nemo.alt)}" width="180" height="180" loading="lazy"><div><h3>${t.nemo.title}</h3><p>${t.nemo.text}</p><h3>${t.nemo.made}</h3><p>${t.nemo.madeText}</p></div></aside></section>
 </main>
 <footer><p>${t.footer}</p><nav aria-label="${t.legalLabel}"><a href="https://github.com/sxxs/stormglass">${t.source}</a><a href="${path}${t.legal[0]}">${t.legal[1]}</a><a href="${path}${t.legal[2]}">${t.legal[3]}</a></nav></footer>` });
 }

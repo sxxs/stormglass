@@ -15,6 +15,10 @@ export const texts = {
     tryHold: 'The first figures are rough. They settle within two seconds.',
     tryGone: 'Dark again, and nothing is being measured. Press once more to look.',
     tryOpen: 'A short tap keeps the panel open. Tap again to close it.',
+    why: {
+      title: 'For a quick look',
+      text: 'You want to know what is keeping your Mac busy. Until now you had two choices: open Activity Monitor and work through its tables, or install a complete monitoring tool. That is a lot of effort for one look. With Stormglass you press a few keys, see the answer and carry on.',
+    },
     situations: {
       title: 'What the panel says when something is up',
       intro: 'Each row is one part of your Mac, with a coarse meter and the program that uses it the most. An orange meter means heavy load.',
@@ -48,7 +52,8 @@ export const texts = {
       keys: [['Hold ⌃⌥⌘M', 'Look until you let go'], ['Tap ⌃⌥⌘M', 'Keep the panel open for 20 seconds'], ['⇧', 'Three programs per row instead of one'], ['⌥', 'After a tap: keep the panel open until you close it'], ['Drag', 'Move the panel; it remembers the place']],
       text: 'You can choose another shortcut in the settings. Stormglass is not in the Mac App Store: apps there may not see which other program causes the load. The <a href="https://github.com/sxxs/stormglass">source code is on GitHub</a>, under the MIT license.',
     },
-    nemo: { title: 'Why the name', alt: 'The app icon: a sealed glass with crystals, one of them glowing orange', text: 'A storm glass is a sealed glass whose crystals were said to announce the weather. Captain Nemo has one on board the Nautilus. The real ones were not very good at it.' },
+    nemo: { title: 'Why the name', alt: 'The app icon: a sealed glass with crystals, one of them glowing orange', text: 'A storm glass is a sealed glass whose crystals were said to announce the weather. Captain Nemo has one on board the Nautilus. The real ones were not very good at it.',
+      made: 'How it was made', madeText: 'Stormglass was built with <a href="https://claude.com/claude-code">Claude Code</a>, Anthropic’s AI tool for programming. That goes for the app and for this page.' },
     footer: '© 2026 Dominik Herrmann. Mac and macOS are trademarks of Apple Inc.',
     source: 'Source code',
     legalLabel: 'Legal', legal: ['impressum.html#english', 'Legal notice', 'datenschutz.html#english', 'Privacy'],
@@ -68,6 +73,10 @@ export const texts = {
     tryHold: 'Die ersten Werte sind grob. Nach zwei Sekunden haben sie sich eingependelt.',
     tryGone: 'Wieder dunkel, und gemessen wird auch nichts mehr. Drück noch einmal, um nachzusehen.',
     tryOpen: 'Kurz tippen lässt das Fenster offen. Noch einmal tippen schließt es.',
+    why: {
+      title: 'Nur mal kurz nachsehen',
+      text: 'Du willst wissen, was deinen Mac gerade beschäftigt. Bisher hattest du zwei Möglichkeiten: die Aktivitätsanzeige öffnen und dich durch ihre Tabellen arbeiten oder gleich ein vollwertiges Überwachungsprogramm installieren. Das ist viel Aufwand für einen kurzen Blick. Bei Stormglass drückst du ein paar Tasten, siehst die Antwort und machst weiter.',
+    },
     situations: {
       title: 'Was das Fenster sagt, wenn etwas los ist',
       intro: 'Jede Zeile steht für einen Teil deines Macs, mit einer groben Anzeige und dem Programm, das ihn am meisten nutzt. Eine orange Anzeige heißt: hohe Last.',
@@ -101,7 +110,8 @@ export const texts = {
       keys: [['⌃⌥⌘M halten', 'Nachsehen, bis du loslässt'], ['⌃⌥⌘M tippen', 'Das Fenster bleibt 20 Sekunden offen'], ['⇧', 'Drei Programme je Zeile statt eines'], ['⌥', 'Nach dem Tippen: Fenster offen lassen, bis du es schließt'], ['Ziehen', 'Das Fenster verschieben; es merkt sich den Platz']],
       text: 'In den Einstellungen kannst du ein anderes Kürzel wählen. Im Mac App Store gibt es Stormglass nicht: Apps von dort dürfen nicht sehen, welches andere Programm die Last verursacht. Der <a href="https://github.com/sxxs/stormglass">Quelltext liegt auf GitHub</a>, unter der MIT-Lizenz.',
     },
-    nemo: { title: 'Woher der Name kommt', alt: 'Das App-Symbol: ein verschlossenes Glas mit Kristallen, einer davon glüht orange', text: 'Ein Sturmglas ist ein verschlossenes Glas, dessen Kristalle das Wetter ankündigen sollten. Kapitän Nemo hat eines an Bord der Nautilus. Besonders gut konnten es die echten nicht.' },
+    nemo: { title: 'Woher der Name kommt', alt: 'Das App-Symbol: ein verschlossenes Glas mit Kristallen, einer davon glüht orange', text: 'Ein Sturmglas ist ein verschlossenes Glas, dessen Kristalle das Wetter ankündigen sollten. Kapitän Nemo hat eines an Bord der Nautilus. Besonders gut konnten es die echten nicht.',
+      made: 'Wie es entstanden ist', madeText: 'Stormglass ist mit <a href="https://claude.com/claude-code">Claude Code</a> entstanden, dem KI-Werkzeug zum Programmieren von Anthropic. Das gilt für die App und für diese Seite.' },
     footer: '© 2026 Dominik Herrmann. Mac und macOS sind Marken der Apple Inc.',
     source: 'Quelltext',
     legalLabel: 'Rechtliches', legal: ['impressum.html', 'Impressum', 'datenschutz.html', 'Datenschutz'],

@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let modifiers = ModifierWatcher()
     private var autoClose: Timer?
     private lazy var settings = SettingsWindow(preferences: preferences, app: self)
+    private lazy var welcome = WelcomeWindow(preferences: preferences, app: self)
     private var openedByURL = false
 
     /// If a release never arrives, a held panel must not sample for ever.
@@ -39,10 +40,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         observeInterruptions()
         connectPanel()
 
-        if !preferences.welcomed {
-            preferences.welcomed = true
-            if !openedByURL { settings.show() }
-        }
+        // A script that opens the panel should not get a window in the way. The next start is early enough.
+        if !preferences.welcomed, !openedByURL { showWelcome() }
     }
 
     /// Two copies would both answer the shortcut. The first one stays and shows its settings,
@@ -154,8 +153,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    func showWelcome() {
+        preferences.welcomed = true
+        if !panel.isPinned { send(.dismiss) }
+        welcome.show()
+    }
+
+    /// Why the shortcut may not work, for the first start.
+    var shortcutProblem: String? {
+        if !shortcutWorks { return "\(preferences.shortcut.label) could not be registered. Choose other keys in the settings." }
+        return shortcutIsFree ? nil : "Another app uses \(preferences.shortcut.label) too. If nothing happens, choose other keys in the settings."
+    }
+
     /// The panel floats above the settings window, so it makes way unless it was told to stay.
-    private func openSettings() {
+    func openSettings() {
         if !panel.isPinned { send(.dismiss) }
         settings.show()
     }
@@ -167,7 +178,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func send(_ event: TriggerMachine.Event) {
-        switch machine.handle(event) {
+        let old = machine.state
+        let effect = machine.handle(event)
+        if preferences.welcomed { welcome.observe(event, from: old, to: machine.state) }
+        switch effect {
         case let .show(expanded):
             panel.show(expanded: expanded)
         case .hide:
