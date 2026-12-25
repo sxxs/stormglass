@@ -15,15 +15,17 @@ export const legal = {
   'datenschutz.html': { title: 'Datenschutz', html: `<h1>Datenschutz</h1>
 <h2>Kurz gesagt</h2><p>Diese Website setzt keine Cookies, speichert nichts in deinem Browser und bindet nichts von anderen Servern ein. Was du in die Namenssuche tippst, bleibt in deinem Browser. Die App Stormglass baut keine Netzwerkverbindungen auf und schickt niemandem Daten.</p>
 <h2>Verantwortlich</h2><p>${address}<br>E-Mail: <a href="mailto:${mail}">${mail}</a></p>
-<h2>Hosting und Server-Protokolle</h2><p>[OFFEN: Hoster, Serverstandort, Inhalt und Löschfrist der Protokolle, sobald feststeht, wo die Seite liegt]</p>
-<p>Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO. Das berechtigte Interesse ist eine sichere und funktionierende Website.</p>
+<h2>Hosting und Server-Protokolle</h2><p>Die Website liegt auf einem virtuellen Server, den ich bei der Hetzner Online GmbH, Industriestr. 25, 91710 Gunzenhausen, miete. Er steht in einem Rechenzentrum in Falkenstein. Beim Aufruf braucht der Server deine IP-Adresse, um die Antwort zurückzuschicken; er speichert sie nicht.</p>
+<p>Zu jeder Anfrage protokolliert der Server Datum und Uhrzeit, die aufgerufene Adresse, den Statuscode und die übertragene Datenmenge, aber keine IP-Adresse, keine Angaben zu Browser oder Betriebssystem und keine zuvor besuchte Seite. Die Protokolle helfen mir, Fehler zu finden und Angriffe abzuwehren. Nach 14 Tagen werden sie gelöscht.</p>
+<p>Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO. Das berechtigte Interesse ist eine sichere und funktionierende Website. Hetzner betreibt die Technik des Servers als Auftragsverarbeiter (Art. 28 DSGVO); ein Vertrag dazu liegt vor.</p>
 <h2>E-Mail</h2><p>Wenn du mir schreibst, verwende ich deine Adresse und deine Nachricht nur, um zu antworten, und lösche sie, wenn die Sache erledigt ist.</p>
 <h2>Deine Rechte</h2><p>Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch (Art. 15 bis 21 DSGVO). Du kannst dich außerdem bei einer Aufsichtsbehörde beschweren, zum Beispiel beim Bayerischen Landesamt für Datenschutzaufsicht (BayLDA), Promenade 18, 91522 Ansbach.</p>
 <section id="english" lang="en"><h1>Privacy</h1>
 <h2>In short</h2><p>This website sets no cookies, stores nothing in your browser and loads nothing from other servers. What you type into the name search stays in your browser. The Stormglass app makes no network connections and sends data to nobody.</p>
 <h2>Controller</h2><p>${address}, Germany<br>Email: <a href="mailto:${mail}">${mail}</a></p>
-<h2>Hosting and server logs</h2><p>[OFFEN: host, server location, content and retention of the logs]</p>
-<p>The legal basis is Art. 6(1)(f) GDPR. The legitimate interest is a secure, working website.</p>
+<h2>Hosting and server logs</h2><p>The website runs on a virtual server that I rent from Hetzner Online GmbH, Industriestr. 25, 91710 Gunzenhausen, Germany. It is in a data center in Falkenstein, Germany. When you open a page, the server needs your IP address to send the answer back; it does not store it.</p>
+<p>For each request the server logs date and time, the address requested, the status code and the amount of data, but no IP address, no browser or operating system and no referring page. The logs help me find errors and fend off attacks. They are deleted after 14 days.</p>
+<p>The legal basis is Art. 6(1)(f) GDPR. The legitimate interest is a secure, working website. Hetzner runs the server’s technology as a processor (Art. 28 GDPR); an agreement is in place.</p>
 <h2>Email</h2><p>If you write to me, I use your address and message only to reply, and delete them once the matter is settled.</p>
 <h2>Your rights</h2><p>You have the right of access, rectification, erasure, restriction of processing, data portability and objection (Art. 15 to 21 GDPR). You may also complain to a supervisory authority, for example the Bavarian State Office for Data Protection Supervision (BayLDA), Promenade 18, 91522 Ansbach, Germany.</p></section>` },
 };

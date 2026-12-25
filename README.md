@@ -68,7 +68,7 @@ open -g "stormglass://show?top=3"  # three processes per row
 
 ## Install
 
-Stormglass needs macOS 26 or later and a Mac with Apple silicon.
+Stormglass needs macOS 26 or later and a Mac with Apple silicon. So far it has only been tested on macOS 27.
 
 Move `Stormglass.app` to your Applications folder and open it. It asks for no permissions. To remove it, turn off "Open at login", quit it and delete the app. `defaults delete de.dominikherrmann.stormglass` removes its settings.
 

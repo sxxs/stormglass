@@ -61,6 +61,7 @@ aside::before { content: ""; position: absolute; z-index: -1; inset: -40px -100v
 .pause { padding: 0 12px; border-radius: 8px; position: absolute; right: var(--gutter); bottom: 14px; min-height: 44px; border: 0; background: #071222a0; cursor: pointer; font-size: 17px; text-decoration: underline; text-underline-offset: .2em; text-shadow: 0 1px 8px #071222; }
 .download { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; margin-top: 24px; padding: 14px 24px 16px; border: 0; border-radius: 10px; background: var(--lamp); color: var(--ink); text-shadow: none; font-weight: 600; font-size: 22px; text-align: left; }
 .download span { font-weight: 400; font-size: 17px; }
+a.download { text-decoration: none; }
 .download:disabled { cursor: not-allowed; }
 .words .needs, .take .needs { margin-top: 12px; font-size: 17px; }
 

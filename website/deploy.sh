@@ -1,0 +1,18 @@
+#!/bin/bash
+# Builds the website and uploads it to getstormglass.com. --dry-run only lists what would change.
+# DEPLOY_HOST is the server as ssh knows it, for example root@example.com. Deletes nothing there. The virtual host is in server/getstormglass.com.conf; certbot adds HTTPS.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+host="${DEPLOY_HOST:?set it to the server, for example root@example.com}" dest=/var/www/stormglass out=dist.noindex/site
+dry=()
+[[ "${1:-}" == "--dry-run" ]] && dry=(--dry-run)
+
+node website/build.mjs
+! grep -l '\[OFFEN' "$out"/*.html || { echo "error: open questions in the legal pages" >&2; exit 1; }
+compgen -G "$out/Stormglass-*.zip" >/dev/null || { echo "error: no app to download, run scripts/release.sh" >&2; exit 1; }
+
+# The pages last, so that nobody gets a page whose files are missing.
+rsync -rlt --itemize-changes ${dry[@]+"${dry[@]}"} --exclude='*.html' "$out/" "$host:$dest/"
+rsync -rlt --itemize-changes ${dry[@]+"${dry[@]}"} "$out/" "$host:$dest/"
+[[ ${#dry[@]} -gt 0 ]] || ssh "$host" "chown -R www-data:www-data $dest && chmod -R u=rwX,go=rX $dest"

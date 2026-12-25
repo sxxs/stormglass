@@ -22,8 +22,6 @@ Texts, pictures and open points for giving Stormglass to others.
 >
 > Free and open source. For Macs with Apple silicon and macOS 26 or later.
 
-"Open source" holds only once the repository is public.
-
 **Keywords:** system monitor, activity monitor, CPU, GPU, memory, network, power, process, keyboard, menu-bar-free
 
 ## Pictures and video
@@ -38,14 +36,13 @@ The stills are 2880 × 1800, the video is 1920 × 1200 without sound. Readings a
 
 ## Must be done before the release
 
-- [ ] Store the notary credentials, then run `scripts/release.sh`
+- [x] Store the notary credentials, then run `scripts/release.sh`
 - [ ] Download the zip with a browser and open it on another Mac
 - [ ] Try by hand: hold, tap, ⇧, ⌥, drag, double-click, the four buttons, the right-click menu
 - [ ] Look at the real glass on bright and dark wallpapers
-- [ ] Test on macOS 26, or require macOS 27: the energy fields per app were only checked on 27
-- [ ] Decide on the name: "Storm Glass" is also a weather service with an API. Trademarks and domains are unchecked
-- [ ] Decide where people download it: a public repository or a page of its own
-- [ ] If the repository goes public: take `docs/council` out of its history first
+- [ ] Test on macOS 26: the energy fields per app were only checked on 27. README and website say so
+- [x] Decide on the name and the domain: getstormglass.com. "Storm Glass" is also a weather service with an API; trademarks are unchecked
+- [x] Decide where people download it: getstormglass.com and the releases on GitHub
 
 ## Should be done
 
