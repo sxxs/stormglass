@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "website/site.css"
+        ],
+        "createdAt": "2026-12-25T12:33:36.286Z",
+        "reason": "Claude: false positive, the rule is a search field underline with border-radius 0"
+      }
+    ]
+  }
+}
