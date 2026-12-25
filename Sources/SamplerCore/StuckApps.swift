@@ -21,7 +21,7 @@ public enum StuckApps {
             let stuck = apps.compactMap { pid, name -> StuckApp? in
                 var seconds = 0.0
                 return judge(ls_app_hang(pid, &seconds), seconds).map {
-                    StuckApp(id: pid, name: name, seconds: seconds, isConfirmed: $0)
+                    StuckApp(id: pid, name: DisplayName.clean(name), seconds: seconds, isConfirmed: $0)
                 }
             }.sorted { ($0.isConfirmed ? 1 : 0, $0.seconds) > ($1.isConfirmed ? 1 : 0, $1.seconds) }
             DispatchQueue.main.async { done(stuck) }

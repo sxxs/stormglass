@@ -55,6 +55,19 @@ import Testing
         #expect(Naming.toolName(path: path, command: command) == expected)
     }
 
+    @Test func hostileNamesAndFilesAreHarmless() throws {
+        #expect(DisplayName.clean("a\u{1B}]0;x\u{07}b\n\u{202E}c") == "a\u{FFFD}]0;x\u{FFFD}b\u{FFFD}\u{FFFD}c")
+        #expect(DisplayName.clean("Müller 👩‍💻") == "Müller 👩‍💻")
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let pipe = dir.appendingPathComponent("pipe").path, good = dir.appendingPathComponent("good")
+        #expect(mkfifo(pipe, 0o600) == 0)
+        #expect(TunnelRule.readPlist(pipe) == nil)
+        try PropertyListSerialization.data(fromPropertyList: ["a": 1], format: .xml, options: 0).write(to: good)
+        #expect(TunnelRule.readPlist(good.path)?["a"] as? Int == 1)
+    }
+
     @Test func packetTunnelIsRecognisedByItsPlist() {
         let point = "com.apple.networkextension.packet-tunnel"
         #expect(TunnelRule.isTunnel(info: ["NSExtension": ["NSExtensionPointIdentifier": point]]))

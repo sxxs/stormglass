@@ -90,6 +90,7 @@ A macOS update can break them. Stormglass then falls back to the system tools `n
 - The numbers will not match Activity Monitor exactly: the time windows are different, and Stormglass adds up processes that belong together.
 - The meters are deliberately coarse and not linear. Their low end is stretched, so that one busy core or a slow download is visible at all; the figure beside the meter is the exact one.
 - Behind a VPN, traffic can be counted for the VPN as well as for the app that causes it. Stormglass tries to name the app.
+- Stormglass is no security tool. A program that wants to hide can pass itself off as something else, for example as a VPN.
 - The hints on what keeps a service busy are typical reasons, not a diagnosis of your Mac.
 - A program that runs for less than a second, such as a single compiler call, is counted for the app that started it.
 

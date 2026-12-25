@@ -84,7 +84,7 @@ final class Presenter {
             let about = Explanation.of(entry.key)
             var use = ProcessUse(id: entry.key.id, name: about.title ?? name.name, host: name.host, count: count, value: entry.value,
                                  process: about.title == nil ? nil : entry.key.service, purpose: about.purpose)
-            if entry.key.kind == .networkDrive { use.host = drives.count == 1 ? drives[0] : "\(drives.count) drives" }
+            if entry.key.kind == .networkDrive { use.host = drives.count == 1 ? DisplayName.clean(drives[0]) : "\(drives.count) drives" }
             if metric == .cpu || metric == .gpu || metric == .power, entry.key.service == "WindowServer" { use.suspect = drawing.map(Self.title) }
             return use
         }

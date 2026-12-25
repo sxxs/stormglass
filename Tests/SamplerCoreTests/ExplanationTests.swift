@@ -17,7 +17,10 @@ struct ExplanationTests {
         #expect(Naming.identify(path: "/usr/libexec/lsd", command: "", leader: nil).service == "lsd")
         #expect(Naming.identify(path: "/usr/local/bin/lsd", command: "", leader: nil).service == nil)
         #expect(Naming.identify(path: "/Users/x/WindowServer", command: "", leader: nil).service == nil)
-        #expect(Naming.identify(path: "", command: "kernel_task", leader: nil).service == "kernel_task")
+        #expect(Naming.identify(path: "", command: "kernel_task", leader: nil).service == nil)
+        #expect(Naming.kernel.service == "kernel_task")
+        #expect(!Naming.isApple("/System/Volumes/Data/Users/x/lsd"))
+        #expect(Naming.isApple("/System/Volumes/Preboot/Cryptexes/App/usr/libexec/x"))
         #expect(Naming.identify(path: "", command: "WindowServer", leader: nil).service == nil)
     }
 

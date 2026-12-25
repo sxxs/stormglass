@@ -38,13 +38,13 @@ enum Naming {
 
     /// The part of the system volume that only Apple can write to.
     static func isApple(_ path: String) -> Bool {
-        ["/System/", "/usr/libexec/", "/usr/sbin/", "/usr/bin/", "/sbin/", "/bin/", "/Library/Apple/"].contains(where: path.hasPrefix)
+        // Writable volumes are mounted here too. Of these only the cryptexes, home of Safari, are sealed.
+        if path.hasPrefix("/System/Volumes/"), !path.hasPrefix("/System/Volumes/Preboot/Cryptexes/") { return false }
+        return ["/System/", "/usr/libexec/", "/usr/sbin/", "/usr/bin/", "/sbin/", "/bin/", "/Library/Apple/"].contains(where: path.hasPrefix)
     }
 
-    static func service(path: String, command: String) -> String? {
-        // The kernel is the only process without an executable.
-        if path.isEmpty { return command == "kernel_task" ? command : nil }
-        return isApple(path) ? (path as NSString).lastPathComponent : nil
+    static func service(path: String) -> String? {
+        isApple(path) ? (path as NSString).lastPathComponent : nil
     }
 
     /// Background apps of macOS, but not those the user knows from the Applications folder.
@@ -64,6 +64,9 @@ enum Naming {
         path.contains(".xpc/Contents/") || path.contains(".appex/Contents/")
     }
 
+    /// Known by its pid. Any other process may call itself kernel_task, and has no path once its file is deleted.
+    static let kernel = Identity(id: "kernel", kind: .tool(name: "kernel_task"), service: "kernel_task")
+
     /// path and command describe the process, leader the executable that macOS holds responsible.
     static func identify(path: String, command: String, leader: String?) -> Identity {
         let leaderApp = leader.flatMap(outerApp)
@@ -78,7 +81,7 @@ enum Naming {
             return Identity(id: "app:\(app)@\(leaderApp!)", kind: .app(bundle: app), host: leaderApp, service: service(bundle: app))
         }
         let name = toolName(path: path, command: command)
-        let service = service(path: path, command: command)
+        let service = service(path: path)
         if let leaderApp {
             // Apple's tool and a namesake from elsewhere stay apart, as only one of them may be explained.
             let id = "tool:\(name)@\(leaderApp)" + (service == nil ? "" : "#macOS")
@@ -153,6 +156,7 @@ final class Catalog {
     }
 
     func group(of p: ls_proc) -> Group {
+        if p.pid == 0 { return intern(Naming.kernel) }
         let key = Key(p)
         if entries[key] != nil {
             entries[key]!.seen = round
@@ -200,10 +204,21 @@ enum TunnelRule {
         for suffix in [".appex/", ".systemextension/"] {
             guard let r = path.range(of: suffix, options: .backwards) else { continue }
             let plist = path[..<r.upperBound] + "Contents/Info.plist"
-            guard let info = NSDictionary(contentsOfFile: String(plist)) else { continue }
+            guard let info = readPlist(String(plist)) else { continue }
             return isTunnel(info: info)
         }
         return false
+    }
+
+    /// The bundle may be anybody's, so its plist could be a pipe that blocks us or a file of any size.
+    static func readPlist(_ path: String) -> NSDictionary? {
+        let fd = open(path, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC)
+        guard fd >= 0 else { return nil }
+        let file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        var info = stat()
+        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_size < 1 << 20,
+              let data = try? file.read(upToCount: 1 << 20) else { return nil }
+        return (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? NSDictionary
     }
 
     static func isTunnel(info: NSDictionary) -> Bool {
@@ -226,11 +241,23 @@ enum DisplayName {
         return name
     }
 
+    /// File names may hold line breaks, terminal commands or marks that reverse the text after them.
+    static func clean(_ s: String) -> String {
+        func isUnsafe(_ u: Unicode.Scalar) -> Bool {
+            switch u.value {
+            case 0x202A...0x202E, 0x2066...0x2069, 0x200E, 0x200F, 0x061C, 0x2028, 0x2029: true
+            default: u.properties.generalCategory == .control
+            }
+        }
+        guard s.unicodeScalars.contains(where: isUnsafe) else { return s }
+        return String(String.UnicodeScalarView(s.unicodeScalars.map { isUnsafe($0) ? "\u{FFFD}" : $0 }))
+    }
+
     static func of(_ group: Group) -> (name: String, host: String?) {
-        let host = group.host.map(app)
+        let host = group.host.map { clean(app($0)) }
         switch group.kind {
-        case .app(let bundle): return (app(bundle), host)
-        case .tool(let name): return (name, host)
+        case .app(let bundle): return (clean(app(bundle)), host)
+        case .tool(let name): return (clean(name), host)
         case .system: return ("System", nil)
         case .networkDrive: return ("Network drive", nil)
         }
