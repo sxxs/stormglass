@@ -37,6 +37,15 @@ struct TriggerMachineTests {
         #expect(m.handle(.press(expanded: true, at: 10)) == .hide)
     }
 
+    @Test func plainShortcutClosesTheTopThree() {
+        for event in [TriggerMachine.Event.press(expanded: false, at: 5), .toggle(expanded: false)] {
+            var m = TriggerMachine()
+            _ = m.handle(.show(expanded: false))
+            #expect(m.handle(.switchView) == .show(expanded: true))
+            #expect(m.handle(event) == .hide)
+        }
+    }
+
     @Test func lostReleaseIsClosedByNextPress() {
         var m = TriggerMachine()
         _ = m.handle(.press(expanded: false, at: 0))
@@ -121,14 +130,20 @@ struct ShortcutTests {
     private func shortcut(_ key: Int, _ mods: Int) -> Shortcut { Shortcut(keyCode: UInt32(key), modifiers: UInt32(mods)) }
 
     @Test func needsAModifierUnlessFunctionKey() {
-        #expect(shortcut(kVK_F6, 0).check == .ok)
+        #expect(shortcut(kVK_F6, controlKey).check == .ok)
         #expect(shortcut(kVK_ANSI_A, controlKey).check == .ok)
-        for mods in [0, shiftKey] {
+        for mods in [0, shiftKey, cmdKey] {
             guard case .rejected = shortcut(kVK_ANSI_A, mods).check else { Issue.record("accepted \(mods)"); continue }
         }
-        for mods in [optionKey, cmdKey, cmdKey | shiftKey] {
+        for mods in [optionKey, cmdKey | shiftKey] {
             guard case .warning = shortcut(kVK_ANSI_A, mods).check else { Issue.record("no warning for \(mods)"); continue }
         }
+    }
+
+    @Test func onlyAnInstalledCopyOpensAtLogin() {
+        #expect(LoginItem.isInstalled("/Applications/Stormglass.app"))
+        #expect(!LoginItem.isInstalled("/private/var/folders/x/AppTranslocation/y/d/Stormglass.app"))
+        #expect(!LoginItem.isInstalled(NSHomeDirectory() + "/Downloads/Stormglass.app"))
     }
 
     @Test func shiftVariant() {

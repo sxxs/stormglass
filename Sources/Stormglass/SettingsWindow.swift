@@ -76,6 +76,10 @@ struct SettingsView: View {
 
             Section {
                 Toggle("Open at login", isOn: Binding(get: { loginItem.isOn }, set: { loginItem.set($0) }))
+                    .disabled(!loginItem.isInstalled && !loginItem.isOn)
+                if !loginItem.isInstalled, !loginItem.isOn {
+                    Text("Move Stormglass to the Applications folder first.").foregroundStyle(.secondary)
+                }
                 if loginItem.needsApproval {
                     LabeledContent("macOS wants you to allow this first.") {
                         Button("Open System Settings") { loginItem.openSystemSettings() }
@@ -83,10 +87,14 @@ struct SettingsView: View {
                 }
                 if let error = loginItem.error { NoteText(note: .problem(error)) }
             } footer: {
+                VStack(alignment: .leading, spacing: 12) {
+                Text("Stormglass has no icon in the Dock or the menu bar. Open it again to get back here.\nVersion \(Version.running.label)")
+                    .foregroundStyle(.secondary)
                 HStack {
                     Button("Quit Stormglass") { NSApp.terminate(nil) }
                     Spacer()
                     Button("Show Panel", action: showPanel).keyboardShortcut(.defaultAction)
+                }
                 }
                 .padding(.top, 12)
             }
@@ -106,7 +114,7 @@ struct SettingsView: View {
     }
 
     private var openHelp: String {
-        "\n\nWhile it is open, tap ⇧ for the top 3 and ⌥ to keep it open. Drag it anywhere; double-click puts it back."
+        "\n\nWhile it is open, tap ⇧ for the top 3 and ⌥ to keep it open until you close it. Drag it anywhere; double-click puts it back."
     }
 
     private var recorderControl: some View {

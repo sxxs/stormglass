@@ -42,8 +42,9 @@ struct TriggerMachine {
             switchedWhileHeld = false
             return .show(expanded: expanded)
 
-        case let (.press(expanded, _), .latched(current)):
-            return expanded == current ? close() : latch(expanded)
+        case let (.press(expanded, _), .latched(current)), let (.toggle(expanded), .latched(current)):
+            // The plain shortcut closes whatever is shown. Only its Shift variant can ask for the other view.
+            return expanded && !current ? latch(true) : close()
 
         case let (.press(expanded, _), .held(since, current)):
             // Shift added or let go while the key stays down: the other view, still a peek.
@@ -66,9 +67,6 @@ struct TriggerMachine {
 
         case let (.show(expanded), _):
             return latch(expanded)
-
-        case let (.toggle(expanded), .latched(current)):
-            return expanded == current ? close() : latch(expanded)
 
         case let (.toggle(expanded), .hidden):
             return latch(expanded)

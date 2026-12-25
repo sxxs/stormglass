@@ -94,6 +94,14 @@ extension Snapshot {
     /// Whether a metric that needs two samples has settled. Memory is settled from the first frame and
     /// proves nothing: judged by it, every other row would read "Not available" until its first value.
     var hasSettledRate: Bool { readings.contains { $0.metric != .memory && $0.confidence == .settled } }
+
+    /// The whole panel in words.
+    public func spoken(expanded: Bool) -> String {
+        Metric.allCases.map {
+            let text = RowText(self[$0], othersMeasured: hasSettledRate)
+            return "\(text.title): \(text.spoken(expanded: expanded))"
+        }.joined(separator: ". ")
+    }
 }
 
 /// What a row says, worked out once for both the eye and VoiceOver.

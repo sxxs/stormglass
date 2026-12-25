@@ -4,6 +4,8 @@ See what's brewing on your Mac.
 
 Stormglass shows how busy your Mac is, and which app is to blame, for as long as you hold a key.
 
+![The panel over a text window: a video conversion keeps processor and disk busy](docs/images/glance.png)
+
 Press ⌃⌥⌘M. A small panel appears over whatever you are doing, with one row each for CPU, GPU, memory, disk, network and power: a coarse level meter, the total, and the process at the top. Let go and it is gone.
 
 Stormglass has no Dock icon and no menu bar icon. While the panel is hidden, it measures nothing.
@@ -23,7 +25,7 @@ A storm glass is a sealed glass whose crystals were said to announce the weather
 
 With the pointer on the panel, small buttons appear: more, keep open, settings, close.
 
-An open panel closes by itself after 20 seconds, unless the pointer is on it. The keyboard focus stays in the app you are working in.
+An open panel closes by itself after 20 seconds, unless the pointer is on it or VoiceOver is running. The keyboard focus stays in the app you are working in.
 
 The first values appear after a fraction of a second. They come from a very short measurement, so they are rough and shown slightly fainter. A thin line along the bottom edge fills while they settle, which takes about two seconds. After that they update every second.
 
@@ -44,6 +46,8 @@ If the shortcut does nothing, another app may have taken it. Stormglass cannot a
 The panel follows the system's light or dark appearance. To pin it, run `defaults write de.dominikherrmann.stormglass appearance dark` (or `light`) and start Stormglass again.
 
 ### What the names mean
+
+![The top three processes per row, with plain names for the services of macOS](docs/images/services.png)
 
 Background services of macOS carry names like `mds_stores` or `lsd`. Stormglass shows them in plain words ("Spotlight index", "App registry") with the real name next to it. The three-process view adds what usually keeps such a service busy. These hints come from a built-in list; for services that are not on it, Stormglass uses the first line of the manual page.
 
@@ -66,7 +70,9 @@ open -g "stormglass://show?top=3"  # three processes per row
 
 Stormglass needs macOS 26 or later and a Mac with Apple silicon.
 
-Move `Stormglass.app` to your Applications folder and open it. It asks for no permissions. To remove it, turn off "Open at login", quit it and delete the app.
+Move `Stormglass.app` to your Applications folder and open it. It asks for no permissions. To remove it, turn off "Open at login", quit it and delete the app. `defaults delete de.dominikherrmann.stormglass` removes its settings.
+
+To update, open the new version: it quits the old one and takes over.
 
 ## Privacy
 
@@ -105,14 +111,16 @@ scripts/build-app.sh    # makes dist.noindex/Stormglass.app
 
 The script signs with the Developer ID Application identity in your keychain. Without one, it signs ad hoc, which is enough for your own Mac. Set `SIGN_IDENTITY` to choose another identity.
 
-To give the app to others, have Apple notarize it:
+To give the app to others, have Apple notarize it. `release.sh` insists on a clean working tree, runs the tests, builds and notarizes:
 
 ```sh
 xcrun notarytool store-credentials my-profile --apple-id you@example.com --team-id TEAMID
-NOTARY_PROFILE=my-profile scripts/notarize.sh
+NOTARY_PROFILE=my-profile scripts/release.sh
 ```
 
 This makes `dist.noindex/Stormglass-<version>.zip`.
+
+The pictures and the video come from `swift run StormglassPromo stills <folder>` and `video <folder>`, with made-up readings and imitated glass, so that no screen content gets into them.
 
 The package also contains `stormglass-cli`, which prints the same readings in the terminal: `swift run -c release stormglass-cli --help`.
 

@@ -19,6 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Shown in Settings when the shortcut could not be registered.
     private(set) var shortcutWorks = true
+    private(set) var shortcutIsFree = true
     private(set) var shiftVariantIsFree = true
 
     // MARK: Launch
@@ -40,12 +41,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Two copies would both answer the shortcut. The first one stays and shows its settings.
+    /// Two copies would both answer the shortcut. The first one stays and shows its settings,
+    /// unless this one is another version: then the user is updating.
     private func handOverToRunningCopy() -> Bool {
         guard let id = Bundle.main.bundleIdentifier,
               let other = NSRunningApplication.runningApplications(withBundleIdentifier: id)
                   .first(where: { $0.processIdentifier != getpid() && !$0.isTerminated }),
               let url = other.bundleURL else { return false }
+        if let version = Version(bundle: url), version != .running, other.terminate() {
+            let deadline = Date(timeIntervalSinceNow: 3)
+            while !other.isTerminated, Date() < deadline { RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05)) }
+            if other.isTerminated { return false }
+        }
         NSWorkspace.shared.openApplication(at: url, configuration: .init()) { _, _ in
             DispatchQueue.main.async { NSApp.terminate(nil) }
         }
@@ -80,6 +87,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Registers the shortcut from the preferences, plus its Shift variant.
     func enableShortcut() {
         suspendShortcut()
+        shortcutIsFree = HotKeys.seemsFree(preferences.shortcut)
         shortcutWorks = hotKeys.register(.main, preferences.shortcut)
         shiftVariantIsFree = true
         if let expanded = preferences.shortcut.withShift {
@@ -165,6 +173,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Neither a pinned panel nor one under the pointer goes away by itself.
         if panel.isPinned { return }
         if panel.isHovered, case .latched = machine.state { return }
+        // Listening takes longer than looking, and VoiceOver's cursor does not count as the pointer.
+        if NSWorkspace.shared.isVoiceOverEnabled, case .latched = machine.state { return }
         let delay: TimeInterval
         switch machine.state {
         case .hidden: return
@@ -184,14 +194,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated {
                     guard let self else { return }
-                    if self.panel.isPinned { self.panel.setPaused(true) } else { self.send(.dismiss) }
+                    if self.panel.isPinned { self.panel.isAsleep = true } else { self.send(.dismiss) }
                 }
             }
         }
         for name in [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification,
                      NSWorkspace.sessionDidBecomeActiveNotification] {
             NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.panel.setPaused(false) }
+                MainActor.assumeIsolated { self?.panel.isAsleep = false }
             }
         }
     }

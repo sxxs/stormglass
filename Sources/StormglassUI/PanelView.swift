@@ -42,16 +42,24 @@ public struct PanelView: View {
     }
 }
 
+extension EnvironmentValues {
+    /// Off for pictures rendered without a screen, where real glass stays empty. The renderer blurs the background itself.
+    @Entry public var drawsGlass = true
+}
+
 /// The only layer of glass. Everything on it is a plain fill.
 struct Surface: ViewModifier {
     let palette: Palette
     let opaque: Bool
+    @Environment(\.drawsGlass) private var drawsGlass
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: Token.corner, style: .continuous)
         ZStack {
             if opaque {
                 content.background(palette.opaque, in: shape)
+            } else if !drawsGlass {
+                content.background(palette.veil, in: shape)
             } else {
                 // The veil sits on untinted glass: tinting the glass itself turns it a dull grey over white.
                 content.background(palette.veil, in: shape).glassEffect(.regular, in: shape)

@@ -46,7 +46,11 @@ final class PanelController {
     private(set) var isHovered = false
     /// Stays open until closed by hand. Measures less often then, and not at all while nobody can see it.
     private(set) var isPinned = false
-    private var isPaused = false
+    /// Two reasons to pause, kept apart: waking up must not start a panel that is still covered.
+    private var isCovered = false { didSet { pauseChanged(from: oldValue || isAsleep) } }
+    var isAsleep = false { didSet { pauseChanged(from: isCovered || oldValue) } }
+    private var isPaused: Bool { isCovered || isAsleep }
+    private var isAnnounced = false
 
     var onHover: (() -> Void)?
     var onExpandClick: (() -> Void)?
@@ -78,6 +82,8 @@ final class PanelController {
         controls = Self.makeWindow()
         controls.ignoresMouseEvents = false
         controls.contentView = ClickThroughHost(rootView: ControlsView(model: controlsModel))
+        // The app is hardly ever the active one.
+        controls.allowsToolTipsWhenApplicationIsInactive = true
         controls.appearance = panel.appearance
         panel.setContentSize(fittingSize)
         // Builds the layer tree now rather than on the first key press.
@@ -88,7 +94,7 @@ final class PanelController {
                                                object: panel, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, self.isPinned else { return }
-                self.setPaused(!self.panel.occlusionState.contains(.visible))
+                self.isCovered = !self.panel.occlusionState.contains(.visible)
             }
         }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
@@ -126,10 +132,12 @@ final class PanelController {
         model.expanded = expanded
         controlsModel.isExpanded = expanded
         guard !isVisible else { return layout() }
+        isCovered = false
+        isAsleep = false
         isVisible = true
         generation += 1
 
-        isPaused = false
+        isAnnounced = false
         model.snapshot = .empty
         model.stuck = []
         // The screen with keyboard focus; the pointer may rest elsewhere.
@@ -149,9 +157,20 @@ final class PanelController {
         sampler.start { [weak self] snapshot in
             guard let self, self.isVisible, !self.isPaused, self.generation == current else { return }
             self.model.snapshot = snapshot
+            self.announce(snapshot)
             self.layout()
             self.findStuckApps()
         }
+    }
+
+    /// The panel never takes the focus, so VoiceOver would not notice it. Says once what it shows.
+    private func announce(_ snapshot: Snapshot) {
+        guard !isAnnounced, snapshot.refinement >= 1, NSWorkspace.shared.isVoiceOverEnabled else { return }
+        isAnnounced = true
+        NSAccessibility.post(element: panel, notification: .announcementRequested, userInfo: [
+            .announcement: snapshot.spoken(expanded: model.expanded),
+            .priority: NSAccessibilityPriorityLevel.high.rawValue,
+        ])
     }
 
     private func findStuckApps() {
@@ -170,14 +189,13 @@ final class PanelController {
         sampler.isRelaxed = pinned
         // Below menus and system dialogs, as it may stay for hours.
         for window in [shield, panel, controls] { window.level = pinned ? .floating : .statusBar }
-        if !pinned { setPaused(false) }
+        if !pinned { isCovered = false }
     }
 
     /// Only for a pinned panel; any other one is closed instead.
-    func setPaused(_ paused: Bool) {
-        guard isVisible, paused != isPaused else { return }
-        isPaused = paused
-        if paused {
+    private func pauseChanged(from wasPaused: Bool) {
+        guard isVisible, wasPaused != isPaused else { return }
+        if isPaused {
             sampler.stop()
             model.snapshot.refinement = 1
         } else {

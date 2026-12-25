@@ -45,12 +45,19 @@ struct Shortcut: Equatable, Sendable {
 
     /// What can be judged without asking the system.
     var check: Check {
+        if isFunctionKey, modifiers == 0 {
+            return .warning("Other apps will no longer receive this key.")
+        }
         if isFunctionKey { return .ok }
         if !has(controlKey), !has(optionKey), !has(cmdKey) {
             return .rejected("Add ⌃, ⌥ or ⌘.")
         }
         if !has(controlKey), !has(cmdKey), !KeyNames.typesNothing(Int(keyCode)) {
             return .warning("With ⌥ alone, this key can no longer type its special character.")
+        }
+        if modifiers == UInt32(cmdKey) {
+            // ⌘Q, ⌘C, ⌘Space and the like would stop working in every app.
+            return .rejected("Add ⌃, ⌥ or ⇧. With ⌘ alone, apps would lose this shortcut.")
         }
         if !has(controlKey), !has(optionKey) {
             return .warning("Many apps use ⌘ shortcuts themselves. This one will no longer reach them.")

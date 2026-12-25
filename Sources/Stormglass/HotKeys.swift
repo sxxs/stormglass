@@ -10,7 +10,7 @@ final class HotKeys {
     var onPress: (Key, TimeInterval) -> Void = { _, _ in }
     var onRelease: (Key, TimeInterval) -> Void = { _, _ in }
 
-    private static let signature: OSType = 0x4C6F_7564 // "Stormglass"
+    private static let signature: OSType = 0x5374_726D // "Strm"
     private var refs: [Key: EventHotKeyRef] = [:]
 
     init() {
