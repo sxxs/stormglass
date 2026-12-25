@@ -11,8 +11,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var panel = PanelController(sampler: Sampler(), preferences: preferences)
     private let modifiers = ModifierWatcher()
     private var autoClose: Timer?
-    private lazy var settings = SettingsWindow(preferences: preferences, app: self)
-    private lazy var welcome = WelcomeWindow(preferences: preferences, app: self)
+    private lazy var settings = SettingsWindow(preferences: preferences, updater: updater, app: self)
+    private lazy var welcome = WelcomeWindow(preferences: preferences, updater: updater, app: self)
+    private lazy var updater = Updater(preferences: preferences)
+    private lazy var updateWindow = UpdateWindow(updater: updater)
     private var openedByURL = false
 
     /// If a release never arrives, a held panel must not sample for ever.
@@ -39,6 +41,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if openedByURL { settings.refreshNote() }
         observeInterruptions()
         connectPanel()
+        updater.onAvailable = { [weak self] byHand in self?.updateWindow.show(activate: byHand) }
+        updater.relaunch = { [weak self] in self?.openCopyOnDisk() }
+        updater.schedule()
 
         // A script that opens the panel should not get a window in the way. The next start is early enough.
         if !preferences.welcomed, !openedByURL { showWelcome() }
@@ -50,13 +55,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func handOverToRunningCopy() -> Bool {
         guard let id = Bundle.main.bundleIdentifier,
               let other = NSRunningApplication.runningApplications(withBundleIdentifier: id)
-                  .first(where: { $0.processIdentifier != getpid() && !$0.isTerminated }),
+                  .first(where: { $0.processIdentifier != getpid() && Self.isAlive($0.processIdentifier) }),
               let url = other.bundleURL else { return false }
         let isSamePlace = url.resolvingSymlinksInPath().path == Bundle.main.bundleURL.resolvingSymlinksInPath().path
         if isSamePlace || Version(bundle: url) != .running, other.terminate() {
             let deadline = Date(timeIntervalSinceNow: 3)
-            while !other.isTerminated, Date() < deadline { RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05)) }
-            if other.isTerminated { return false }
+            while Self.isAlive(other.processIdentifier), Date() < deadline { RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05)) }
+            if !Self.isAlive(other.processIdentifier) { return false }
         }
         NSWorkspace.shared.openApplication(at: url, configuration: .init()) { _, error in
             let failed = error != nil
@@ -67,6 +72,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         return true
     }
+
+    /// Not `isTerminated`: macOS keeps an app on its list while something it started still runs. After an update
+    /// that is this very copy, which would wait for itself.
+    static func isAlive(_ pid: pid_t) -> Bool { kill(pid, 0) == 0 || errno == EPERM }
 
     private static func explainOtherCopy() {
         let alert = NSAlert()
@@ -79,16 +88,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
         // The app was replaced while it ran. The new copy takes over from this one as soon as it starts.
         if let version = Version(bundle: Bundle.main.bundleURL), version != .running {
-            let configuration = NSWorkspace.OpenConfiguration()
-            configuration.createsNewApplicationInstance = true
-            NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration) { [weak self] _, error in
-                let failed = error != nil
-                DispatchQueue.main.async { if failed { self?.openSettings() } }
-            }
+            openCopyOnDisk()
         } else {
             openSettings()
         }
         return false
+    }
+
+    private func openCopyOnDisk() {
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.createsNewApplicationInstance = true
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration) { [weak self] _, error in
+            let failed = error != nil
+            DispatchQueue.main.async { if failed { self?.openSettings() } }
+        }
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
@@ -243,7 +256,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         for name in [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification,
                      NSWorkspace.sessionDidBecomeActiveNotification] {
             NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.panel.isAsleep = false }
+                MainActor.assumeIsolated {
+                    self?.panel.isAsleep = false
+                    // Timers stand still while the Mac sleeps.
+                    self?.updater.schedule()
+                }
             }
         }
     }

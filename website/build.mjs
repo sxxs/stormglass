@@ -112,7 +112,13 @@ await mkdir(out + 'de', { recursive: true });
 await cp(here + 'fonts', out + 'fonts', { recursive: true });
 for (const f of ['site.css', 'site.js', 'sea.js']) await cp(here + f, out + f);
 await cp(here + 'server/htaccess', out + '.htaccess');
-if (size) await cp(zipFile, out + zip);
+if (size) {
+  await cp(zipFile, out + zip);
+  // Read by the app, see Updater.swift.
+  const changes = (await readFile(root + 'CHANGELOG.md', 'utf8')).split(/^## /m).find(s => s.startsWith(version + '\n'));
+  if (!changes) throw new Error('CHANGELOG.md says nothing about ' + version);
+  await writeFile(out + 'latest.json', JSON.stringify({ version, notes: [...changes.matchAll(/^- (.+)$/gm)].map(m => m[1]) }) + '\n');
+}
 execFileSync('sips', ['-s', 'format', 'png', '-Z', '360', root + 'Resources/AppIcon.icns', '--out', out + 'icon.png'], { stdio: 'ignore' });
 await writeFile(out + 'services.js', '// Made by build.mjs from the list in the app.\nconst SERVICES = ' + JSON.stringify(services) + ';\n');
 await writeFile(out + 'index.html', home(texts.en));

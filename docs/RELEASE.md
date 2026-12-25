@@ -18,11 +18,18 @@ Texts, pictures and open points for giving Stormglass to others.
 > - **Stuck apps.** An app that stops responding shows up, with how long it has been stuck.
 > - **Stays out of the way.** No Dock icon and no menu bar icon. Your keyboard focus stays where it is.
 > - **Quiet.** While the panel is hidden, Stormglass measures nothing.
-> - **Private.** No permissions, no network connections, no analytics.
+> - **Private.** No permissions, no analytics. It goes online only to check for updates, and you can turn that off.
 >
 > Free and open source. For Macs with Apple silicon and macOS 26 or later.
 
 **Keywords:** system monitor, activity monitor, CPU, GPU, memory, network, power, process, keyboard, menu-bar-free
+
+## A new version
+
+1. Set the version in `Resources/Info.plist`, describe it in `CHANGELOG.md`, commit and push
+2. `NOTARY_PROFILE=stormglass scripts/release.sh`
+3. Copy the zip to `dist.noindex/release-<version>/` and attach it to a release on GitHub
+4. `DEPLOY_HOST=… website/deploy.sh`. From then on, running copies offer the new version
 
 ## Pictures and video
 
@@ -49,7 +56,6 @@ The stills are 2880 × 1800, the video is 1920 × 1200 without sound. Readings a
 - [ ] Try with VoiceOver: does ⌃⌥⌘M get through, and is the panel read out?
 - [ ] Unplug a display while the panel is kept open
 - [ ] Add a contact address and a link to the project in Settings, once there is a public one
-- [ ] Add a "Check for updates" button that opens the download page in the browser
 
 ## Could come later
 

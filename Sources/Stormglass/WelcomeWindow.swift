@@ -15,13 +15,15 @@ final class WelcomeModel {
 @MainActor
 final class WelcomeWindow: NSObject, NSWindowDelegate {
     private let preferences: Preferences
+    private let updater: Updater
     private weak var app: AppDelegate?
     private var model = WelcomeModel()
     private var window: NSWindow?
     private var monitor: Any?
 
-    init(preferences: Preferences, app: AppDelegate) {
+    init(preferences: Preferences, updater: Updater, app: AppDelegate) {
         self.preferences = preferences
+        self.updater = updater
         self.app = app
     }
 
@@ -41,7 +43,7 @@ final class WelcomeWindow: NSObject, NSWindowDelegate {
 
     private func make() -> NSWindow {
         model = WelcomeModel()
-        let view = WelcomeView(model: model, preferences: preferences,
+        let view = WelcomeView(model: model, preferences: preferences, updater: updater,
                                problem: { [weak self] in self?.app?.shortcutProblem },
                                openSettings: { [weak self] in self?.app?.openSettings() },
                                close: { [weak self] in self?.window?.close() })
@@ -85,6 +87,7 @@ struct WelcomeView: View {
     static let width: CGFloat = 420
     let model: WelcomeModel
     let preferences: Preferences
+    let updater: Updater
     let problem: () -> String?
     let openSettings: () -> Void
     let close: () -> Void
@@ -108,12 +111,15 @@ struct WelcomeView: View {
             .padding(.top, 24)
             Text(hint).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: 50).padding(.top, 14)
+            Divider()
+            UpdateToggle(preferences: preferences, updater: updater).toggleStyle(WideSwitch()).padding(.vertical, 14)
+            Divider()
             HStack {
                 Button("Settings…", action: openSettings)
                 Spacer()
                 Button(model.practice.next == nil ? "Done" : "Skip", action: close).keyboardShortcut(.defaultAction)
             }
-            .padding(.top, 8)
+            .padding(.top, 16)
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(EdgeInsets(top: 4, leading: 28, bottom: 22, trailing: 28))
@@ -157,6 +163,17 @@ struct WelcomeView: View {
     private static let modifiers: [(flag: Int, symbol: String, name: String)] = [
         (controlKey, "⌃", "control"), (optionKey, "⌥", "option"), (shiftKey, "⇧", "shift"), (cmdKey, "⌘", "command"),
     ]
+}
+
+/// Text on the left, switch on the right, as in the settings.
+private struct WideSwitch: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 2) { configuration.label }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Toggle("", isOn: configuration.$isOn).labelsHidden().toggleStyle(.switch).controlSize(.small)
+        }
+    }
 }
 
 /// A key with its symbol and, as on Apple's keyboards, its name.

@@ -36,7 +36,8 @@ export const texts = {
     quiet: {
       title: 'It works only while you look',
       text: ['While the panel is hidden, Stormglass measures nothing. There is no icon in the Dock or the menu bar either.',
-        'The panel lies on top of your work without taking the keyboard, so you can keep typing. Stormglass asks for no permissions and never connects to the internet.'],
+        'The panel lies on top of your work without taking the keyboard, so you can keep typing. Stormglass asks for no permissions.',
+        'It goes online only to ask this website for a newer version, once every 7 days. You can turn that off, and nothing is installed without your consent.'],
     },
     limits: {
       title: 'Where the forecast is off',
@@ -94,7 +95,8 @@ export const texts = {
     quiet: {
       title: 'Es arbeitet nur, solange du hinsiehst',
       text: ['Ist das Fenster zu, misst Stormglass nichts. Auch im Dock und in der Menüleiste ist kein Symbol.',
-        'Das Fenster liegt über deiner Arbeit, ohne dir die Tastatur wegzunehmen. Du kannst also weitertippen. Stormglass verlangt keine Berechtigungen und geht nie ins Internet.'],
+        'Das Fenster liegt über deiner Arbeit, ohne dir die Tastatur wegzunehmen. Du kannst also weitertippen. Stormglass verlangt keine Berechtigungen.',
+        'Ins Internet geht es nur, um bei dieser Website alle 7 Tage nach einer neuen Version zu fragen. Das kannst du abschalten, und ohne dein Einverständnis wird nichts installiert.'],
     },
     limits: {
       title: 'Wo die Vorhersage danebenliegt',

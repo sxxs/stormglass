@@ -203,8 +203,10 @@ struct ShortcutTests {
     }
 
     @Test func preferencesSurviveAndRejectGarbage() throws {
-        let suite = "stormglass.tests.\(UUID().uuidString)"
+        // Always the same name: macOS keeps an empty file for each.
+        let suite = "stormglass.tests.preferences"
         let defaults = try #require(UserDefaults(suiteName: suite))
+        defaults.removePersistentDomain(forName: suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         let first = Preferences(defaults: defaults)
         #expect(first.shortcut == .standard)

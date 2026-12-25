@@ -74,11 +74,15 @@ Stormglass needs macOS 26 or later and a Mac with Apple silicon. So far it has o
 
 Move `Stormglass.app` to your Applications folder and open it. At the first start, a window shows the shortcut and lets you practise it; the settings bring it back. It asks for no permissions. To remove it, turn off "Open at login", quit it and delete the app. `defaults delete de.dominikherrmann.stormglass` removes its settings.
 
-To update, open the new version: it quits the old one and takes over.
+Stormglass tells you about new versions and installs them if you agree. You can also check in Settings, or download the new version and open it: it quits the old one and takes over.
 
 ## Privacy
 
-Stormglass makes no network connections, writes no log of what it measures and has no update check or analytics. It stores only its settings. It sees process names and how much each process uses, not what the processes do.
+Stormglass has no analytics and writes no log of what it measures. It stores only its settings.
+
+It connects to the internet for one purpose: every 7 days it asks getstormglass.com for the number of the newest version, for the first time a week after the first start. The request carries nothing about you or your Mac, and the server keeps no IP addresses. You can turn this off in Settings. Stormglass downloads a new version only after you agree, and installs it only if it is signed by the same developer and notarized by Apple.
+
+It sees process names and how much each process uses, not what the processes do.
 
 ## Private interfaces
 

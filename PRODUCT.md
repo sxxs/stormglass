@@ -31,7 +31,7 @@ The panel appears over whatever the user is doing and never takes the keyboard f
 ## Capabilities and Constraints
 
 - macOS 26 or later, Apple silicon. Free, MIT licence.
-- No permissions, no network connections, no analytics, no update check.
+- No permissions, no analytics. The only network connection is the update check: every 7 days, to getstormglass.com only, can be turned off, installs nothing without asking.
 - Not in the Mac App Store: the sandbox hides which app causes the load, and the app uses private interfaces.
 - Figures differ from Activity Monitor; power per app is an estimate; not a security tool.
 - The app is in English only.
