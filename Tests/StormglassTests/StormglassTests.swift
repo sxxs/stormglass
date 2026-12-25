@@ -1,0 +1,173 @@
+import Carbon.HIToolbox
+import Foundation
+import Testing
+@testable import Stormglass
+
+struct TriggerMachineTests {
+    @Test func tapLatchesAndSecondTapCloses() {
+        var m = TriggerMachine()
+        #expect(m.handle(.press(expanded: false, at: 10)) == .show(expanded: false))
+        #expect(m.handle(.release(at: 10.29)) == nil)
+        #expect(m.state == .latched(expanded: false))
+        #expect(m.handle(.press(expanded: false, at: 12)) == .hide)
+        #expect(m.handle(.release(at: 12.1)) == nil)
+        #expect(m.state == .hidden)
+    }
+
+    @Test func holdPeeks() {
+        var m = TriggerMachine()
+        _ = m.handle(.press(expanded: true, at: 10))
+        #expect(m.state == .held(since: 10, expanded: true))
+        #expect(m.handle(.release(at: 10.31)) == .hide)
+        #expect(m.state == .hidden)
+    }
+
+    @Test func thresholdCountsAsHold() {
+        var m = TriggerMachine()
+        _ = m.handle(.press(expanded: false, at: 0))
+        #expect(m.handle(.release(at: TriggerMachine.holdThreshold)) == .hide)
+    }
+
+    @Test func otherVariantSwitchesInsteadOfClosing() {
+        var m = TriggerMachine()
+        _ = m.handle(.show(expanded: false))
+        #expect(m.handle(.press(expanded: true, at: 5)) == .show(expanded: true))
+        #expect(m.handle(.release(at: 9)) == nil)
+        #expect(m.state == .latched(expanded: true))
+        #expect(m.handle(.press(expanded: true, at: 10)) == .hide)
+    }
+
+    @Test func lostReleaseIsClosedByNextPress() {
+        var m = TriggerMachine()
+        _ = m.handle(.press(expanded: false, at: 0))
+        #expect(m.handle(.press(expanded: false, at: 8)) == .hide)
+        #expect(m.handle(.release(at: 8.1)) == nil)
+        #expect(m.state == .hidden)
+    }
+
+    @Test func otherVariantDuringHoldKeepsPeeking() {
+        var m = TriggerMachine()
+        _ = m.handle(.press(expanded: false, at: 0))
+        #expect(m.handle(.press(expanded: true, at: 1)) == .show(expanded: true))
+        #expect(m.state == .held(since: 0, expanded: true))
+        #expect(m.handle(.release(at: 1.2)) == .hide)
+        #expect(m.handle(.release(at: 1.3)) == nil)
+    }
+
+    @Test func dismissDuringHoldIgnoresTheLateRelease() {
+        var m = TriggerMachine()
+        _ = m.handle(.press(expanded: false, at: 0))
+        #expect(m.handle(.dismiss) == .hide)
+        #expect(m.handle(.release(at: 0.1)) == nil)
+        #expect(m.state == .hidden)
+        #expect(m.handle(.dismiss) == nil)
+    }
+
+    @Test func toggle() {
+        var m = TriggerMachine()
+        #expect(m.handle(.toggle(expanded: false)) == .show(expanded: false))
+        #expect(m.handle(.toggle(expanded: false)) == .hide)
+    }
+}
+
+struct CommandTests {
+    @Test(arguments: [
+        ("stormglass://show", Command.show(expanded: false)), ("stormglass://show?top=3", .show(expanded: true)),
+        ("STORMGLASS://Toggle", .toggle(expanded: false)), ("stormglass://hide", .hide), ("stormglass://settings", .settings),
+        ("stormglass://pin?top=3", .pin(expanded: true)),
+    ])
+    func parses(_ text: String, _ command: Command) throws {
+        #expect(Command(url: try #require(URL(string: text))) == command)
+    }
+
+    @Test(arguments: ["stormglass://", "stormglass://kill", "http://show", "stormglass:show"])
+    func rejects(_ text: String) throws {
+        #expect(Command(url: try #require(URL(string: text))) == nil)
+    }
+}
+
+struct PlacementTests {
+    let frame = CGRect(x: 0, y: 0, width: 1512, height: 982)
+    let visible = CGRect(x: 0, y: 70, width: 1512, height: 879)
+
+    @Test func centredBelowTheTop() {
+        let o = Placement.origin(for: CGSize(width: 400, height: 260), frame: frame, visible: visible)
+        #expect(o.x == 556)
+        #expect(abs((982 - o.y - 260) / 982 - 0.22) < 0.001)
+    }
+
+    @Test func staysOnScreenWhenTall() {
+        let size = CGSize(width: 400, height: 760)
+        let o = Placement.origin(for: size, frame: frame, visible: visible)
+        #expect(visible.contains(CGRect(origin: o, size: size)))
+    }
+
+    @Test func secondScreenWithNegativeOrigin() {
+        let second = CGRect(x: -1920, y: -200, width: 1920, height: 1080)
+        let size = CGSize(width: 400, height: 260)
+        let o = Placement.origin(for: size, frame: second, visible: second)
+        #expect(o.x == -1160)
+        #expect(second.contains(CGRect(origin: o, size: size)))
+    }
+
+    @Test func tooTallKeepsTheTop() {
+        let o = Placement.origin(for: CGSize(width: 400, height: 2000), frame: frame, visible: visible)
+        #expect(o.y + 2000 <= visible.maxY)
+    }
+}
+
+@MainActor
+struct ShortcutTests {
+    private func shortcut(_ key: Int, _ mods: Int) -> Shortcut { Shortcut(keyCode: UInt32(key), modifiers: UInt32(mods)) }
+
+    @Test func needsAModifierUnlessFunctionKey() {
+        #expect(shortcut(kVK_F6, 0).check == .ok)
+        #expect(shortcut(kVK_ANSI_A, controlKey).check == .ok)
+        for mods in [0, shiftKey] {
+            guard case .rejected = shortcut(kVK_ANSI_A, mods).check else { Issue.record("accepted \(mods)"); continue }
+        }
+        for mods in [optionKey, cmdKey, cmdKey | shiftKey] {
+            guard case .warning = shortcut(kVK_ANSI_A, mods).check else { Issue.record("no warning for \(mods)"); continue }
+        }
+    }
+
+    @Test func shiftVariant() {
+        #expect(shortcut(kVK_ANSI_M, controlKey).withShift == shortcut(kVK_ANSI_M, controlKey | shiftKey))
+        #expect(shortcut(kVK_ANSI_M, controlKey | shiftKey).withShift == nil)
+    }
+
+    private func layout(_ name: String) throws -> Data {
+        let filter = [kTISPropertyInputSourceID as String: "com.apple.keylayout.\(name)"] as CFDictionary
+        let list = TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource]
+        return try #require(KeyNames.layoutData(list?.first))
+    }
+
+    @Test func namesFollowTheLayout() throws {
+        let german = try layout("German"), french = try layout("French"), us = try layout("US")
+        #expect(KeyNames.name(UInt32(kVK_ANSI_Y), layout: us) == "Y")
+        #expect(KeyNames.name(UInt32(kVK_ANSI_Y), layout: german) == "Z")
+        #expect(KeyNames.name(UInt32(kVK_ANSI_Minus), layout: german) == "ß")
+        #expect(KeyNames.name(UInt32(kVK_ANSI_Semicolon), layout: french) == "M")
+        #expect(KeyNames.name(UInt32(kVK_Space), layout: us) == "Space")
+    }
+
+    @Test func preferencesSurviveAndRejectGarbage() throws {
+        let suite = "stormglass.tests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let first = Preferences(defaults: defaults)
+        #expect(first.shortcut == .standard)
+        #expect(first.autoCloseSeconds == 20)
+        #expect(!first.escCloses)
+        first.shortcut = shortcut(10, controlKey)
+        first.autoCloseSeconds = 5
+        let second = Preferences(defaults: defaults)
+        #expect(second.shortcut == shortcut(10, controlKey))
+        #expect(second.autoCloseSeconds == 5)
+        defaults.set(-4, forKey: "shortcutKeyCode")
+        defaults.set(-1, forKey: "autoCloseSeconds")
+        let third = Preferences(defaults: defaults)
+        #expect(third.shortcut == .standard)
+        #expect(third.autoCloseSeconds == 20)
+    }
+}

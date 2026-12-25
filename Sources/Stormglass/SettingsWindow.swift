@@ -1,0 +1,142 @@
+import AppKit
+import SwiftUI
+
+@MainActor
+final class SettingsWindow: NSObject, NSWindowDelegate {
+    private let preferences: Preferences
+    private let recorder: ShortcutRecorder
+    private let loginItem = LoginItem()
+    private weak var app: AppDelegate?
+    private var window: NSWindow?
+
+    init(preferences: Preferences, app: AppDelegate) {
+        self.preferences = preferences
+        self.app = app
+        recorder = ShortcutRecorder(preferences: preferences, app: app)
+    }
+
+    func show() {
+        loginItem.refresh()
+        let window = window ?? make()
+        self.window = window
+        NSApp.activate()
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    private func make() -> NSWindow {
+        let view = SettingsView(preferences: preferences, recorder: recorder, loginItem: loginItem,
+                                showPanel: { [weak self] in self?.app?.send(.show(expanded: false)) })
+        let host = NSHostingController(rootView: view)
+        let window = NSWindow(contentViewController: host)
+        window.styleMask = [.titled, .closable]
+        window.title = "Stormglass"
+        // SwiftUI sizes the window only after it is on screen, too late for centring.
+        window.setContentSize(host.sizeThatFits(in: CGSize(width: 440, height: 2000)))
+        window.isReleasedWhenClosed = false
+        window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+        window.delegate = self
+        window.center()
+        return window
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) { loginItem.refresh() }
+    func windowDidResignKey(_ notification: Notification) { recorder.stop() }
+
+    func windowWillClose(_ notification: Notification) {
+        recorder.stop()
+        // The hidden app keeps no settings views in memory.
+        window = nil
+    }
+}
+
+struct SettingsView: View {
+    @Bindable var preferences: Preferences
+    let recorder: ShortcutRecorder
+    let loginItem: LoginItem
+    let showPanel: () -> Void
+
+    var body: some View {
+        Form {
+            Section {
+                LabeledContent("Shortcut") { recorderControl }
+                if let note = recorder.note { NoteText(note: note) }
+            } footer: {
+                Text(help).foregroundStyle(.secondary)
+            }
+
+            Section {
+                Picker("Close automatically after", selection: $preferences.autoCloseSeconds) {
+                    ForEach(Preferences.autoCloseChoices, id: \.self) { Text("\($0) seconds").tag($0) }
+                }
+                Toggle(isOn: $preferences.escCloses) {
+                    Text("Close with Esc")
+                    Text("While the panel is open, Esc does not reach the app you are working in.")
+                }
+            }
+
+            Section {
+                Toggle("Open at login", isOn: Binding(get: { loginItem.isOn }, set: { loginItem.set($0) }))
+                if loginItem.needsApproval {
+                    LabeledContent("macOS wants you to allow this first.") {
+                        Button("Open System Settings") { loginItem.openSystemSettings() }
+                    }
+                }
+                if let error = loginItem.error { NoteText(note: .problem(error)) }
+            } footer: {
+                HStack {
+                    Button("Quit Stormglass") { NSApp.terminate(nil) }
+                    Spacer()
+                    Button("Show Panel", action: showPanel).keyboardShortcut(.defaultAction)
+                }
+                .padding(.top, 12)
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 440)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var help: String {
+        let key = preferences.shortcut.label
+        let base = "Hold \(key) to look, or tap it to keep the panel open and tap again to close it."
+        guard let expanded = preferences.shortcut.withShift?.label else {
+            return base + openHelp
+        }
+        return base + " \(expanded) opens it with the top 3." + openHelp
+    }
+
+    private var openHelp: String {
+        "\n\nWhile it is open, tap ⇧ for the top 3 and ⌥ to keep it open. Drag it anywhere; double-click puts it back."
+    }
+
+    private var recorderControl: some View {
+        HStack(spacing: 8) {
+            if preferences.shortcut != .standard, !recorder.isRecording {
+                Button("Reset", systemImage: "arrow.counterclockwise") { recorder.reset() }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    .help("Use the default shortcut")
+            }
+            Button { recorder.start() } label: {
+                Text(recorder.isRecording ? (recorder.held.isEmpty ? "Type shortcut" : recorder.held)
+                                          : preferences.shortcut.label)
+                    .frame(minWidth: 96)
+            }
+            .tint(recorder.isRecording ? .accentColor : nil)
+            .help("Click, then press the new shortcut")
+            .accessibilityLabel(recorder.isRecording ? "Recording shortcut" : "Shortcut \(preferences.shortcut.label)")
+        }
+    }
+}
+
+private struct NoteText: View {
+    let note: ShortcutRecorder.Note
+
+    var body: some View {
+        switch note {
+        case let .info(text): Text(text).foregroundStyle(.secondary)
+        case let .warning(text): Label(text, systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
+        case let .problem(text): Label(text, systemImage: "exclamationmark.octagon").foregroundStyle(.red)
+        }
+    }
+}

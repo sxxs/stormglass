@@ -1,0 +1,198 @@
+import AppKit
+import Carbon.HIToolbox
+import StormglassModel
+import SamplerCore
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let preferences = Preferences()
+    private let hotKeys = HotKeys()
+    private var machine = TriggerMachine()
+    private lazy var panel = PanelController(sampler: Sampler(), preferences: preferences)
+    private let modifiers = ModifierWatcher()
+    private var autoClose: Timer?
+    private lazy var settings = SettingsWindow(preferences: preferences, app: self)
+    private var openedByURL = false
+
+    /// If a release never arrives, a held panel must not sample for ever.
+    private static let longestHold: TimeInterval = 60
+
+    /// Shown in Settings when the shortcut could not be registered.
+    private(set) var shortcutWorks = true
+    private(set) var shiftVariantIsFree = true
+
+    // MARK: Launch
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        guard !handOverToRunningCopy() else { return }
+        NSApp.mainMenu = MainMenu.make()
+        hotKeys.onPress = { [weak self] key, time in self?.pressed(key, at: time) }
+        hotKeys.onRelease = { [weak self] key, time in
+            if key != .escape { self?.send(.release(at: time)) }
+        }
+        enableShortcut()
+        observeInterruptions()
+        connectPanel()
+
+        if !preferences.welcomed {
+            preferences.welcomed = true
+            if !openedByURL { settings.show() }
+        }
+    }
+
+    /// Two copies would both answer the shortcut. The first one stays and shows its settings.
+    private func handOverToRunningCopy() -> Bool {
+        guard let id = Bundle.main.bundleIdentifier,
+              let other = NSRunningApplication.runningApplications(withBundleIdentifier: id)
+                  .first(where: { $0.processIdentifier != getpid() && !$0.isTerminated }),
+              let url = other.bundleURL else { return false }
+        NSWorkspace.shared.openApplication(at: url, configuration: .init()) { _, _ in
+            DispatchQueue.main.async { NSApp.terminate(nil) }
+        }
+        return true
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        settings.show()
+        return false
+    }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        openedByURL = true
+        for command in urls.compactMap(Command.init(url:)) {
+            if command == .settings {
+                openSettings()
+            } else if case .pin = command {
+                if !panel.isPinned { send(command.event) }
+                togglePin()
+            } else {
+                send(command.event)
+            }
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        send(.dismiss)
+    }
+
+    // MARK: Shortcut
+
+    /// Registers the shortcut from the preferences, plus its Shift variant.
+    func enableShortcut() {
+        suspendShortcut()
+        shortcutWorks = hotKeys.register(.main, preferences.shortcut)
+        shiftVariantIsFree = true
+        if let expanded = preferences.shortcut.withShift {
+            shiftVariantIsFree = HotKeys.seemsFree(expanded)
+            hotKeys.register(.expanded, expanded)
+        }
+    }
+
+    /// While a new shortcut is recorded, the old one must not open the panel.
+    func suspendShortcut() {
+        hotKeys.unregister(.main)
+        hotKeys.unregister(.expanded)
+    }
+
+    private func pressed(_ key: HotKeys.Key, at time: TimeInterval) {
+        switch key {
+        case .main: send(.press(expanded: false, at: time))
+        case .expanded: send(.press(expanded: true, at: time))
+        case .escape: send(.dismiss)
+        }
+    }
+
+    // MARK: Panel
+
+    private func connectPanel() {
+        panel.onHover = { [weak self] in self?.adapt() }
+        panel.onExpandClick = { [weak self] in self?.send(.switchView) }
+        panel.onPinClick = { [weak self] in self?.togglePin() }
+        panel.onCloseClick = { [weak self] in self?.send(.dismiss) }
+        panel.onSettingsClick = { [weak self] in self?.openSettings() }
+        modifiers.onTap = { [weak self] key in
+            switch key {
+            case .shift: self?.send(.switchView)
+            case .option: self?.togglePin()
+            }
+        }
+    }
+
+    /// The panel floats above the settings window, so it makes way unless it was told to stay.
+    private func openSettings() {
+        if !panel.isPinned { send(.dismiss) }
+        settings.show()
+    }
+
+    private func togglePin() {
+        guard case .latched = machine.state else { return }
+        panel.setPinned(!panel.isPinned)
+        adapt()
+    }
+
+    func send(_ event: TriggerMachine.Event) {
+        switch machine.handle(event) {
+        case let .show(expanded):
+            panel.show(expanded: expanded)
+        case .hide:
+            panel.hide()
+        case nil:
+            break
+        }
+        adapt()
+    }
+
+    /// Brings keys and timers in line with what the panel is doing now.
+    private func adapt() {
+        // Taken from the app in front, so only while the panel is up for a glance.
+        if preferences.escCloses, panel.isVisible, !panel.isPinned {
+            hotKeys.register(.escape, Shortcut(keyCode: UInt32(kVK_Escape), modifiers: 0))
+        } else {
+            hotKeys.unregister(.escape)
+        }
+        switch machine.state {
+        case .hidden: modifiers.mode = .off
+        case .held: modifiers.mode = .held
+        // Next to a pinned panel the user works on, so there the keys count only with the pointer on it.
+        case .latched: modifiers.mode = panel.isPinned && !panel.isHovered ? .off : .taps
+        }
+        scheduleAutoClose()
+    }
+
+    private func scheduleAutoClose() {
+        autoClose?.invalidate()
+        autoClose = nil
+        // Neither a pinned panel nor one under the pointer goes away by itself.
+        if panel.isPinned { return }
+        if panel.isHovered, case .latched = machine.state { return }
+        let delay: TimeInterval
+        switch machine.state {
+        case .hidden: return
+        case .held: delay = Self.longestHold
+        case .latched: delay = TimeInterval(preferences.autoCloseSeconds)
+        }
+        autoClose = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.send(.dismiss) }
+        }
+        autoClose?.tolerance = 0.5
+    }
+
+    private func observeInterruptions() {
+        let names = [NSWorkspace.willSleepNotification, NSWorkspace.screensDidSleepNotification,
+                     NSWorkspace.sessionDidResignActiveNotification]
+        for name in names {
+            NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    if self.panel.isPinned { self.panel.setPaused(true) } else { self.send(.dismiss) }
+                }
+            }
+        }
+        for name in [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification,
+                     NSWorkspace.sessionDidBecomeActiveNotification] {
+            NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.panel.setPaused(false) }
+            }
+        }
+    }
+}
