@@ -1,5 +1,5 @@
 // Adapted from the owner's site flipschach.de. Marks [OFFEN: …] must be gone before the site goes online. No legal advice.
-const mail = 'herdom-flipschach@mailbox.org';
+const mail = 'mailbox-stormglass@mailbox.org';
 const address = 'Dominik Herrmann<br>St.-Peter-Str. 19<br>86529 Schrobenhausen';
 export const legal = {
   'impressum.html': { title: 'Impressum', html: `<h1>Impressum</h1>
