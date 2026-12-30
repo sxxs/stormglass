@@ -22,7 +22,7 @@ Texts, pictures and open points for giving Stormglass to others.
 >
 > Free and open source. For Macs with Apple silicon and macOS 26 or later.
 
-**Keywords:** system monitor, activity monitor, CPU, GPU, memory, network, power, process, keyboard, menu-bar-free
+**Keywords:** system monitor, activity monitor, CPU, GPU, memory, network, power, process, keyboard, menu bar
 
 ## A new version
 

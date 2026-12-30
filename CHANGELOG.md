@@ -2,7 +2,7 @@
 
 The website and the update window show the points of the newest version.
 
-## Next
+## 1.2
 
 - Stormglass can have an icon in the menu bar: click it and the panel opens right below. It is off at first; turn it on in Settings with "Show in menu bar".
 
