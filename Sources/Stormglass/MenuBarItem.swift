@@ -6,7 +6,7 @@ import AppKit
 final class MenuBarItem: NSObject {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private var visibility: NSKeyValueObservation?
-    private var outsideClicks: Any?
+    private var outsideClicks: [Any] = []
 
     /// Where the icon is on the screen it was clicked on.
     var onClick: ((CGRect) -> Void)?
@@ -44,16 +44,26 @@ final class MenuBarItem: NSObject {
     var watchesOutsideClicks = false {
         didSet {
             guard watchesOutsideClicks != oldValue else { return }
-            if let outsideClicks { NSEvent.removeMonitor(outsideClicks) }
-            outsideClicks = nil
+            outsideClicks.forEach(NSEvent.removeMonitor)
+            outsideClicks = []
             guard watchesOutsideClicks else { return }
-            outsideClicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown]
+            let otherApps = NSEvent.addGlobalMonitorForEvents(matching: clicks) { [weak self] _ in
                 MainActor.assumeIsolated {
                     // The icon itself toggles the panel. Closing it here would make that click open it again.
                     guard let self, !NSMouseInRect(NSEvent.mouseLocation, self.frame(at: NSEvent.mouseLocation), false) else { return }
                     self.onClickOutside?()
                 }
             }
+            // That one does not see clicks in this app's own windows, such as Settings. Only those have a title bar:
+            // the panel, its buttons and the icon do not.
+            let ownWindows = NSEvent.addLocalMonitorForEvents(matching: clicks) { [weak self] event in
+                MainActor.assumeIsolated {
+                    if event.window?.styleMask.contains(.titled) == true { self?.onClickOutside?() }
+                }
+                return event
+            }
+            outsideClicks = [otherApps, ownWindows].compactMap { $0 }
         }
     }
 
